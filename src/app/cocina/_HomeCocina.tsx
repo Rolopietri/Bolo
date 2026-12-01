@@ -21,6 +21,7 @@ import {
 } from "@/lib/orden-pastillas.mjs";
 import { EnlaceVolver } from "@/components/EnlaceVolver";
 import { BcvRateBanner } from "./BcvRateBanner";
+import { SustitutosSugeridos } from "./insumos/SustitutosSugeridos";
 import { AnilloListas, useCocinaHoy } from "./_Hoy";
 import { GrupoPastillas } from "./_ModulosHome";
 
@@ -472,6 +473,7 @@ export function HomeCocina({ modulos }: { modulos?: string }) {
         <section className="rounded-3xl bg-marfil-soft px-5 py-5 sm:px-6" aria-busy={!hoy.carga && !hoy.error}>
           <h2 className="text-[11px] uppercase tracking-[0.3em] text-cacao-soft">{hoy.titulo}</h2>
           <p className="mt-2 text-sm text-cacao-soft">{hoy.intro}</p>
+          <SustitutosSugeridos compacto />
           {hoy.error ? (
             <ErrorCarga className="mt-4" que="hoy" detalle={hoy.error} onReintentar={hoy.reintentar} />
           ) : null}

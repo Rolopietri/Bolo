@@ -352,3 +352,23 @@ export {
   costearReceta as calcularCostoReceta,
 } from "@/lib/costeo-receta";
 export type { LineaCosteada, OpcionesCosteo } from "@/lib/costeo-receta";
+
+/** Cambia el insumo de líneas de receta ya guardadas (sustitutos). Una línea a la
+ *  vez, solo insumo, nombre y observaciones: lo demás (cantidad, unidad, orden)
+ *  no se toca. Devuelve cuántas se cambiaron; si una falla, lanza y las
+ *  anteriores quedan cambiadas (cada una se puede deshacer con «Volver»). */
+export async function aplicarCambiosLineas(
+  cambios: { lineaId: string; insumoId: string; nombre: string; observaciones: string | null }[],
+): Promise<number> {
+  const sb = createSupabaseBrowserClient();
+  let n = 0;
+  for (const c of cambios) {
+    const { error } = await sb
+      .from("receta_ingredientes")
+      .update({ insumo_id: c.insumoId, nombre: c.nombre, observaciones: c.observaciones })
+      .eq("id", c.lineaId);
+    if (error) throw error;
+    n += 1;
+  }
+  return n;
+}

@@ -17,6 +17,7 @@ import {
   listRecetas,
 } from "@/lib/data/recetas";
 import { listInsumos } from "@/lib/data/cocina";
+import { sinStock } from "@/lib/sustitutos";
 import { getCocinaConfig } from "@/lib/data/cocinaConfig";
 import { ordenarPorCantidadDesc } from "@/lib/units";
 import {
@@ -234,6 +235,10 @@ export function RecetaDetail({
   const ordenadas = ordenarPorCantidadDesc(lineas);
   const insumosOrd = ordenadas.filter((l) => !l.subrecetaId);
   const subrecetasOrd = ordenadas.filter((l) => l.subrecetaId);
+  const agotadoDe = (id?: string) => {
+    const ins = id ? insumos.find((x) => x.id === id) : undefined;
+    return !!ins && ins.activo && sinStock(ins);
+  };
   const renderLinea = (i: (typeof lineas)[number]) => (
     <li key={i.id} className="py-1.5 flex items-baseline gap-2 text-sm">
       <span className="flex-1 min-w-0 text-cacao">
@@ -243,6 +248,12 @@ export function RecetaDetail({
         )}
         {i.mermaPorc != null && (
           <span className="text-[11px] text-cacao-mute"> · merma {fmtPorc(i.mermaPorc)}</span>
+        )}
+        {agotadoDe(i.insumoId) && (
+          <Link href={`/cocina/insumos?insumo=${i.insumoId}`} className="text-[11px] text-terracotta underline-offset-2 hover:underline">
+            {" "}
+            · agotado, ver sustitutos
+          </Link>
         )}
         {i.sinConversion && (
           <span className="text-[11px] text-terracotta">
