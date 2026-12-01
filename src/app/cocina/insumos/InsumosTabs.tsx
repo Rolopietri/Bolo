@@ -12,7 +12,7 @@ import { InsumosClient } from "./InsumosClient";
 import { MermasClient } from "./MermasClient";
 import { AuditoriaClient } from "./AuditoriaClient";
 import { UsoDiarioClient } from "./UsoDiarioClient";
-import { EnUsoClient } from "./EnUsoClient";
+import { PanelClient } from "./PanelClient";
 
 /** "alertas" ya no es una vista aparte: abre la lista filtrada en "Para pedir". */
 export type Vista = "catalogo" | "panel" | "uso" | "alertas" | "mermas" | "auditoria";
@@ -97,7 +97,7 @@ export function InsumosTabs({
         })}
       </div>
       {vista === "panel" ? (
-        <EnUsoClient />
+        <PanelClient />
       ) : (
         <InsumosClient
           insumoInicial={vistaInicial === "catalogo" ? insumoInicial : null}
