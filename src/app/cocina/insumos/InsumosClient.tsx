@@ -19,7 +19,6 @@ import {
   listInsumos,
   createInsumo,
   updateInsumo,
-  deleteInsumo,
   actualizarPrecioInsumo,
   listProveedores,
   createProveedor,
@@ -50,6 +49,7 @@ import { CamaraCaptura } from "./_CamaraCaptura";
 import { PerdidaInsumoDialog } from "../_PerdidaInsumoDialog";
 import { ProcesarInsumoDialog } from "../_ProcesarInsumoDialog";
 import { DetalleInsumo } from "./DetalleInsumo";
+import { EliminarInsumoDialog } from "./EliminarInsumoDialog";
 import { AyudaEtiqueta } from "@/components/AyudaEtiqueta";
 import { sugerirCategoria } from "@/lib/sugerir-categoria";
 import { mermasRecientesPorInsumo } from "@/lib/data/procesamientos";
@@ -263,7 +263,7 @@ export function InsumosClient({
   const [creandoCategoria, setCreandoCategoria] = useState(false);
   // Alta de proveedor en línea desde el desplegable "Proveedor" del form.
   const [creandoProveedor, setCreandoProveedor] = useState(false);
-  const [pendienteBorrar, setPendienteBorrar] = useState<string | null>(null);
+  const [eliminarSel, setEliminarSel] = useState<Insumo | null>(null);
   const [pendienteDesactivar, setPendienteDesactivar] = useState<string | null>(
     null,
   );
@@ -672,15 +672,6 @@ export function InsumosClient({
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error guardando");
-    }
-  }
-
-  async function handleDelete(id: string) {
-    try {
-      await deleteInsumo(id);
-      setItems((prev) => prev.filter((x) => x.id !== id));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Error eliminando");
     }
   }
 
@@ -1486,6 +1477,18 @@ export function InsumosClient({
               Cancelar
             </button>
           </div>
+          <div className="flex justify-end border-t border-marfil pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                const ins = items.find((x) => x.id === editingId);
+                if (ins) setEliminarSel(ins);
+              }}
+              className="min-h-10 rounded-lg px-3 text-[11px] font-medium uppercase tracking-widest text-terracotta ring-1 ring-terracotta/40 hover:bg-terracotta/10"
+            >
+              Eliminar insumo
+            </button>
+          </div>
         </form>
       )}
 
@@ -1710,11 +1713,11 @@ export function InsumosClient({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPendienteBorrar(i.id)}
+                    onClick={() => setEliminarSel(i)}
                     className="inline-flex min-h-10 items-center rounded-full bg-white px-3 text-cacao-soft ring-1 ring-marfil hover:text-terracotta"
-                    title="Borrar definitivamente (no se puede deshacer)"
+                    title="Eliminar este insumo"
                   >
-                    Borrar
+                    Eliminar
                   </button>
                 </span>
               </li>
@@ -1741,21 +1744,22 @@ export function InsumosClient({
         onCancel={() => setPendienteDesactivar(null)}
       />
 
-      <ConfirmDialog
-        open={pendienteBorrar !== null}
-        title="¿Eliminar insumo?"
-        message={
-          <>
-            Esto <strong>borra el insumo definitivamente</strong> (no se puede
-            deshacer). Si solo quieres dejar de usarlo, mejor desactívalo.
-          </>
-        }
-        onConfirm={() => {
-          if (pendienteBorrar) handleDelete(pendienteBorrar);
-          setPendienteBorrar(null);
-        }}
-        onCancel={() => setPendienteBorrar(null)}
-      />
+      {eliminarSel && (
+        <EliminarInsumoDialog
+          key={eliminarSel.id}
+          insumo={eliminarSel}
+          onClose={() => setEliminarSel(null)}
+          onEliminado={(id) => {
+            setItems((prev) => prev.filter((x) => x.id !== id));
+            if (editingId === id) resetForm();
+            setEliminarSel(null);
+          }}
+          onDesactivar={(id) => {
+            setEliminarSel(null);
+            setPendienteDesactivar(id);
+          }}
+        />
+      )}
 
       {detalleInsumo && (
         <DetalleInsumo
@@ -1764,6 +1768,10 @@ export function InsumosClient({
           onClose={() => setDetalleInsumo(null)}
           onDesactivar={() => {
             setPendienteDesactivar(detalleInsumo.id);
+            setDetalleInsumo(null);
+          }}
+          onEliminar={() => {
+            setEliminarSel(detalleInsumo);
             setDetalleInsumo(null);
           }}
         />

@@ -16,11 +16,14 @@ export function DetalleInsumo({
   insumo,
   onClose,
   onDesactivar,
+  onEliminar,
 }: {
   insumo: Insumo;
   onClose: () => void;
   /** Oculta el insumo del inventario sin borrarlo (se puede reactivar). */
   onDesactivar?: () => void;
+  /** Abre el diálogo de eliminar: borra si no tiene uso; si lo tiene, ofrece desactivar. */
+  onEliminar?: () => void;
 }) {
   // Escape cierra; el fondo no se desplaza mientras está abierto.
   useEffect(() => {
@@ -118,16 +121,30 @@ export function DetalleInsumo({
             </section>
           )}
 
-          {onDesactivar && (
-            <div className="mt-2 border-t border-marfil pt-4">
-              <button
-                type="button"
-                onClick={onDesactivar}
-                className="text-[11px] uppercase tracking-widest text-cacao-soft hover:text-terracotta"
-                title="Ocultarlo del inventario sin borrar su historial. Se puede reactivar desde Más → Ver inactivos."
-              >
-                Desactivar este insumo
-              </button>
+          {(onDesactivar || onEliminar) && (
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-marfil pt-3">
+              {onDesactivar ? (
+                <button
+                  type="button"
+                  onClick={onDesactivar}
+                  className="min-h-10 text-[11px] uppercase tracking-widest text-cacao-soft hover:text-cacao"
+                  title="Ocultarlo del inventario sin borrar su historial. Se puede reactivar desde Más → Ver inactivos."
+                >
+                  Desactivar
+                </button>
+              ) : (
+                <span />
+              )}
+              {onEliminar && (
+                <button
+                  type="button"
+                  onClick={onEliminar}
+                  className="min-h-10 rounded-lg px-3 text-[11px] font-medium uppercase tracking-widest text-terracotta ring-1 ring-terracotta/40 hover:bg-terracotta/10"
+                  title="Borrarlo del todo si no tiene historial; si lo tiene, te dice dónde se usa"
+                >
+                  Eliminar insumo
+                </button>
+              )}
             </div>
           )}
         </div>
