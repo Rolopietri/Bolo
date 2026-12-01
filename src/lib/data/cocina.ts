@@ -29,6 +29,8 @@ type ProveedorRow = {
   activo: boolean;
   /** Solo existe tras usabolo1.0.sql. */
   rif?: string | null;
+  /** Solo existe tras cocina-proveedor-zona.sql. */
+  zona?: string | null;
 };
 
 function rowToProveedor(r: ProveedorRow): Proveedor {
@@ -46,10 +48,35 @@ function rowToProveedor(r: ProveedorRow): Proveedor {
     notas: r.notas ?? undefined,
     activo: r.activo,
     rif: r.rif ?? undefined,
+    zona: r.zona ?? undefined,
   };
 }
 
 export type ProveedorInput = Omit<Proveedor, "id">;
+
+/** RIF / C.I. y zona, solo si traen algo (el RIF en mayúsculas). */
+function camposOpcionalesProveedor(
+  input: Partial<ProveedorInput>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const rif = input.rif?.trim().toUpperCase();
+  const zona = input.zona?.trim();
+  if (rif) out.rif = rif;
+  if (zona) out.zona = zona;
+  return out;
+}
+
+/** Traduce los fallos conocidos al guardar un proveedor a un mensaje claro. */
+function errorProveedor(error: { code?: string; message?: string }): unknown {
+  const m = error.message ?? "";
+  if (error.code === "23505" && /rif/i.test(m))
+    return new Error("Ya tienes un proveedor con ese RIF / C.I.");
+  if (esColumnaAusente(error) && /zona/i.test(m))
+    return new Error(
+      "La zona del proveedor todavía no está activada en la base de datos. Guarda sin zona por ahora.",
+    );
+  return error;
+}
 
 export async function listProveedores(): Promise<Proveedor[]> {
   const sb = createSupabaseBrowserClient();
@@ -79,10 +106,13 @@ export async function createProveedor(
       acepta_usd_divisa: input.aceptaUsdDivisa,
       notas: input.notas ?? null,
       activo: input.activo,
+      // Opcionales: solo viajan si se llenaron, para que crear un proveedor
+      // siga funcionando aunque la columna `zona` todavía no exista.
+      ...camposOpcionalesProveedor(input),
     })
     .select("*")
     .single();
-  if (error) throw error;
+  if (error) throw errorProveedor(error);
   return rowToProveedor(data as ProveedorRow);
 }
 
@@ -111,15 +141,19 @@ export async function updateProveedor(
     db.acepta_usd_divisa = patch.aceptaUsdDivisa;
   if (patch.notas !== undefined) db.notas = patch.notas ?? null;
   if (patch.activo !== undefined) db.activo = patch.activo;
+  // RIF y zona: "" los borra. Si la columna `zona` aún no existe y se está
+  // vaciando, se omite en vez de fallar.
+  if (patch.rif !== undefined) db.rif = patch.rif.trim().toUpperCase() || null;
+  const zona = patch.zona !== undefined ? patch.zona.trim() || null : undefined;
+  if (zona !== undefined) db.zona = zona;
 
-  const { data, error } = await sb
-    .from("proveedores")
-    .update(db)
-    .eq("id", id)
-    .select("*")
-    .single();
-  if (error) throw error;
-  return rowToProveedor(data as ProveedorRow);
+  let res = await sb.from("proveedores").update(db).eq("id", id).select("*").single();
+  if (res.error && zona === null && esColumnaAusente(res.error)) {
+    delete db.zona;
+    res = await sb.from("proveedores").update(db).eq("id", id).select("*").single();
+  }
+  if (res.error) throw errorProveedor(res.error);
+  return rowToProveedor(res.data as ProveedorRow);
 }
 
 export async function deleteProveedor(id: string): Promise<void> {
