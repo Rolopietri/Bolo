@@ -3,10 +3,10 @@
 // Inventario como una sola pantalla: arriba "¿cómo estoy?" (tablero) y abajo
 // "¿qué hago?" (la lista de insumos). Lo de cada insumo vive en su Detalle; las
 // vistas de todos los insumos (uso diario, pérdidas, cambios) se abren desde
-// "Más" y vuelven con "← Volver al inventario". Arriba, dos pestañas: «Insumos»
-// (el inventario de siempre, la predeterminada) y «Panel» (el tablero de lo que
-// está listo en la estación, ?vista=panel). La vista abierta se refleja en
-// ?vista= para que los enlaces viejos sigan funcionando.
+// "Más" y vuelven con "← Volver al inventario". Arriba, dos pestañas: «Panel»
+// primero (el tablero, ?vista=panel) y «Insumos» (el inventario de siempre,
+// la predeterminada, sin ?vista). La vista abierta se refleja en ?vista=
+// para que los enlaces viejos sigan funcionando.
 import { useState } from "react";
 import { InsumosClient } from "./InsumosClient";
 import { MermasClient } from "./MermasClient";
@@ -71,8 +71,8 @@ export function InsumosTabs({
   }
 
   const pestanas: { id: "catalogo" | "panel"; label: string }[] = [
-    { id: "catalogo", label: "Insumos" },
     { id: "panel", label: "Panel" },
+    { id: "catalogo", label: "Insumos" },
   ];
 
   return (
