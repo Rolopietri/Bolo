@@ -420,8 +420,11 @@ export type Proveedor = {
   notas?: string;
   activo: boolean;
   /** RIF fiscal (J-12345678-9). Lo usa el lector de facturas para reconocer
-   *  al proveedor solo. */
+   *  al proveedor solo. También sirve la C.I. de un proveedor persona natural. */
   rif?: string;
+  /** Zona o ubicación desde donde despacha (opcional). Solo existe tras
+   *  supabase/cocina-proveedor-zona.sql. */
+  zona?: string;
 };
 
 export type Insumo = {

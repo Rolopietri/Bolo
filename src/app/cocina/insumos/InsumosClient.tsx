@@ -23,7 +23,9 @@ import {
   actualizarPrecioInsumo,
   listProveedores,
   createProveedor,
+  type ProveedorInput,
 } from "@/lib/data/cocina";
+import { ProveedorForm } from "@/components/ProveedorForm";
 import {
   listCategoriasInsumo,
   createCategoriaInsumo,
@@ -261,8 +263,6 @@ export function InsumosClient({
   const [creandoCategoria, setCreandoCategoria] = useState(false);
   // Alta de proveedor en línea desde el desplegable "Proveedor" del form.
   const [creandoProveedor, setCreandoProveedor] = useState(false);
-  const [nuevoProveedor, setNuevoProveedor] = useState("");
-  const [guardandoProveedor, setGuardandoProveedor] = useState(false);
   const [pendienteBorrar, setPendienteBorrar] = useState<string | null>(null);
   const [pendienteDesactivar, setPendienteDesactivar] = useState<string | null>(
     null,
@@ -419,7 +419,6 @@ export function InsumosClient({
     setForm({ ...emptyForm });
     setCreandoCategoria(false);
     setCreandoProveedor(false);
-    setNuevoProveedor("");
     setEditingId(null);
     setAdding(false);
   }
@@ -485,42 +484,22 @@ export function InsumosClient({
     }
   }
 
-  // Da de alta un proveedor mínimo (solo nombre) desde el form de insumo y lo
-  // deja seleccionado. Los medios de pago y contacto se completan luego en el
-  // módulo de Proveedores.
-  async function agregarProveedor() {
-    const nombre = nuevoProveedor.trim();
-    if (!nombre) return;
-    setGuardandoProveedor(true);
-    setError(null);
-    try {
-      const nuevo = await createProveedor({
-        nombre,
-        aceptaBsBcvDolar: false,
-        aceptaBsBcvEuro: false,
-        aceptaBsParalela: false,
-        aceptaUsdEfectivo: false,
-        aceptaUsdDivisa: false,
-        activo: true,
-      });
-      setProveedores((prev) =>
-        [...prev, nuevo].sort((a, b) => a.nombre.localeCompare(b.nombre)),
-      );
-      setForm((f) => ({ ...f, proveedorId: nuevo.id }));
-      setCreandoProveedor(false);
-      setNuevoProveedor("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Error creando proveedor");
-    } finally {
-      setGuardandoProveedor(false);
-    }
+  // Guarda el proveedor nuevo con el formulario completo (el mismo de
+  // Proveedores, sin salir de esta página) y lo deja seleccionado en el insumo.
+  // Si falla, lanza: el formulario muestra el mensaje y sigue abierto.
+  async function agregarProveedor(input: ProveedorInput) {
+    const nuevo = await createProveedor(input);
+    setProveedores((prev) =>
+      [...prev, nuevo].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    );
+    setForm((f) => ({ ...f, proveedorId: nuevo.id }));
+    setCreandoProveedor(false);
   }
 
   function startEdit(ins: Insumo) {
     setEditingId(ins.id);
     setCreandoCategoria(false);
     setCreandoProveedor(false);
-    setNuevoProveedor("");
     setForm({
       nombre: ins.nombre,
       // El form gestiona la categoría de INSUMO (tipo), no la de ventas.
@@ -582,6 +561,10 @@ export function InsumosClient({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.nombre.trim()) return;
+    if (creandoProveedor) {
+      setError("Guarda o cancela el proveedor nuevo antes de guardar el insumo.");
+      return;
+    }
     if (!form.unidadCompra.trim() || !form.unidadBase.trim()) {
       setError("Elige la presentación del insumo y cuánto trae.");
       return;
@@ -827,6 +810,10 @@ export function InsumosClient({
   function enviarPaso(e: React.FormEvent) {
     e.preventDefault();
     setErrorPaso(null);
+    if (creandoProveedor) {
+      setErrorPaso("Guarda o cancela el proveedor nuevo antes de seguir.");
+      return;
+    }
     if (paso === 1) {
       if (!form.nombre.trim()) {
         setErrorPaso("Escribe el nombre del insumo.");
@@ -1026,7 +1013,6 @@ export function InsumosClient({
           const v = e.target.value;
           if (v === "__nuevo__") {
             setCreandoProveedor(true);
-            setNuevoProveedor("");
           } else {
             setCreandoProveedor(false);
             setForm({ ...form, proveedorId: v });
@@ -1042,36 +1028,19 @@ export function InsumosClient({
         ))}
         <option value="__nuevo__">+ Nuevo proveedor…</option>
       </select>
-      {creandoProveedor && (
-        <div className="mt-2 flex gap-2">
-          <input
-            type="text"
-            value={nuevoProveedor}
-            onChange={(e) => setNuevoProveedor(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                agregarProveedor();
-              }
-            }}
-            placeholder="Nombre del proveedor nuevo"
-            autoFocus
-            autoCapitalize="words"
-            spellCheck={false}
-            className="flex-1 rounded-lg ring-1 ring-marfil px-3 py-2"
-          />
-          <button
-            type="button"
-            onClick={agregarProveedor}
-            disabled={guardandoProveedor || !nuevoProveedor.trim()}
-            className="shrink-0 rounded-lg bg-cacao text-white px-3 py-2 text-sm font-medium hover:bg-terracotta transition-colors disabled:opacity-50"
-          >
-            {guardandoProveedor ? "Guardando…" : "Agregar"}
-          </button>
-        </div>
-      )}
     </label>
   );
+  // Ficha completa del proveedor nuevo: se despliega aquí mismo, fuera del
+  // <label> del desplegable y a todo el ancho.
+  const panelProveedorNuevo = creandoProveedor ? (
+    <ProveedorForm
+      titulo="Nuevo proveedor"
+      etiquetaGuardar="Guardar y elegir"
+      onGuardar={agregarProveedor}
+      onCancelar={() => setCreandoProveedor(false)}
+      className="bg-marfil-soft/40"
+    />
+  ) : null;
   const campoPresentacion = (
     <PresentacionPicker
       key={editingId ?? `nuevo-${versionPresentacion}`}
@@ -1219,22 +1188,26 @@ export function InsumosClient({
           onChange={(e) => setForm({ ...form, seProcesa: e.target.checked })}
           className="h-4 w-4 accent-cacao"
         />
-        <span className="text-sm text-cacao">Se procesa antes de venderse</span>
+        <span className="text-sm text-cacao">¿Se prepara antes de usarlo?</span>
       </label>
+      <span className="text-[10px] text-cacao-mute block mt-1">
+        Márcalo si lo limpias, cocinas o porcionas antes de venderlo.
+      </span>
       {form.seProcesa && (
         <label className="mt-3 block text-sm text-cacao">
-          ¿Para cuántos días planeas?
+          ¿Para cuántos días quieres tenerlo cubierto?
           <input
             type="number"
             min="1"
             step="1"
-            placeholder="14 por defecto"
+            placeholder="Ej. 7"
             value={form.horizonteDias}
             onChange={(e) => setForm({ ...form, horizonteDias: e.target.value })}
             className="mt-1 w-36 rounded-lg ring-1 ring-marfil px-3 py-2"
           />
           <span className="text-[10px] text-cacao-mute block mt-1">
-            Días que quieres cubrir al comprar y procesar este insumo.
+            Con lo que vendes cada día, calculamos cuánto preparar y comprar para que te alcance esos
+            días. Si lo dejas vacío, usamos 14.
           </span>
         </label>
       )}
@@ -1488,6 +1461,7 @@ export function InsumosClient({
             {campoCategoria}
             {campoProveedor}
           </div>
+          {panelProveedorNuevo}
           {campoPresentacion}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {campoPrecio}
@@ -1565,6 +1539,7 @@ export function InsumosClient({
                 {campoPrecio}
                 {campoProveedor}
               </div>
+              {panelProveedorNuevo}
             </div>
           )}
 

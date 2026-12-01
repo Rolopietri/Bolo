@@ -7,6 +7,7 @@ import {
   createProveedor,
   updateProveedor,
   deleteProveedor,
+  type ProveedorInput,
 } from "@/lib/data/cocina";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -14,6 +15,7 @@ import { extractError } from "@/lib/data/error";
 import { ErrorCarga } from "@/components/ErrorCarga";
 import { Importador, type CampoImport } from "@/components/Importador";
 import { EstadoVacioCocina } from "@/components/EstadoVacioCocina";
+import { ProveedorForm } from "@/components/ProveedorForm";
 
 /** Columnas que el importador intenta reconocer en el Excel/CSV de proveedores. */
 const CAMPOS_PROVEEDOR: CampoImport[] = [
@@ -23,32 +25,6 @@ const CAMPOS_PROVEEDOR: CampoImport[] = [
   { key: "contactoEmail", label: "Correo", alias: ["email", "correo", "e-mail", "mail"] },
   { key: "notas", label: "Notas", alias: ["nota", "observacion", "comentario", "direccion", "ciudad"] },
 ];
-
-type FormState = {
-  nombre: string;
-  contactoNombre: string;
-  contactoTelefono: string;
-  contactoEmail: string;
-  aceptaBsBcvDolar: boolean;
-  aceptaBsBcvEuro: boolean;
-  aceptaBsParalela: boolean;
-  aceptaUsdEfectivo: boolean;
-  aceptaUsdDivisa: boolean;
-  notas: string;
-};
-
-const emptyForm: FormState = {
-  nombre: "",
-  contactoNombre: "",
-  contactoTelefono: "",
-  contactoEmail: "",
-  aceptaBsBcvDolar: false,
-  aceptaBsBcvEuro: false,
-  aceptaBsParalela: false,
-  aceptaUsdEfectivo: true,
-  aceptaUsdDivisa: false,
-  notas: "",
-};
 
 function modalidadesLabel(p: Proveedor): string {
   const out: string[] = [];
@@ -86,7 +62,7 @@ export function ProveedoresClient() {
   const [adding, setAdding] = useState(false);
   const [importando, setImportando] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>({ ...emptyForm });
+  const [editando, setEditando] = useState<Proveedor | null>(null);
   const [pendienteBorrar, setPendienteBorrar] = useState<string | null>(null);
 
   useEffect(() => {
@@ -150,57 +126,28 @@ export function ProveedoresClient() {
   }
 
   function resetForm() {
-    setForm({ ...emptyForm });
+    setEditando(null);
     setEditingId(null);
     setAdding(false);
   }
 
   function startEdit(p: Proveedor) {
+    setEditando(p);
     setEditingId(p.id);
-    setForm({
-      nombre: p.nombre,
-      contactoNombre: p.contactoNombre ?? "",
-      contactoTelefono: p.contactoTelefono ?? "",
-      contactoEmail: p.contactoEmail ?? "",
-      aceptaBsBcvDolar: p.aceptaBsBcvDolar,
-      aceptaBsBcvEuro: p.aceptaBsBcvEuro,
-      aceptaBsParalela: p.aceptaBsParalela,
-      aceptaUsdEfectivo: p.aceptaUsdEfectivo,
-      aceptaUsdDivisa: p.aceptaUsdDivisa,
-      notas: p.notas ?? "",
-    });
     setAdding(true);
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.nombre.trim()) return;
+  // Si falla, lanza: el formulario muestra el mensaje y queda abierto.
+  async function guardar(input: ProveedorInput) {
     setError(null);
-    const input = {
-      nombre: form.nombre.trim(),
-      contactoNombre: form.contactoNombre.trim() || undefined,
-      contactoTelefono: form.contactoTelefono.trim() || undefined,
-      contactoEmail: form.contactoEmail.trim() || undefined,
-      aceptaBsBcvDolar: form.aceptaBsBcvDolar,
-      aceptaBsBcvEuro: form.aceptaBsBcvEuro,
-      aceptaBsParalela: form.aceptaBsParalela,
-      aceptaUsdEfectivo: form.aceptaUsdEfectivo,
-      aceptaUsdDivisa: form.aceptaUsdDivisa,
-      notas: form.notas.trim() || undefined,
-      activo: true,
-    };
-    try {
-      if (editingId) {
-        const upd = await updateProveedor(editingId, input);
-        setItems((prev) => prev.map((x) => (x.id === editingId ? upd : x)));
-      } else {
-        const nuevo = await createProveedor(input);
-        setItems((prev) => [...prev, nuevo]);
-      }
-      resetForm();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Error guardando");
+    if (editingId) {
+      const upd = await updateProveedor(editingId, input);
+      setItems((prev) => prev.map((x) => (x.id === editingId ? upd : x)));
+    } else {
+      const nuevo = await createProveedor(input);
+      setItems((prev) => [...prev, nuevo].sort((a, b) => a.nombre.localeCompare(b.nombre)));
     }
+    resetForm();
   }
 
   async function handleDelete(id: string) {
@@ -244,131 +191,15 @@ export function ProveedoresClient() {
       )}
 
       {adding && (
-        <form
-          onSubmit={handleSubmit}
-          className="mb-5 rounded-2xl bg-white ring-1 ring-marfil p-5 space-y-3"
-        >
-          <h2 className="font-display text-sm tracking-[0.2em] uppercase text-cacao">
-            {editingId ? "Editar proveedor" : "Nuevo proveedor"}
-          </h2>
-          <input
-            type="text"
-            placeholder="Nombre del proveedor"
-            value={form.nombre}
-            onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-            autoFocus
-            required
-            className="w-full rounded-lg ring-1 ring-marfil px-3 py-2"
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              placeholder="Nombre de contacto"
-              value={form.contactoNombre}
-              onChange={(e) =>
-                setForm({ ...form, contactoNombre: e.target.value })
-              }
-              className="rounded-lg ring-1 ring-marfil px-3 py-2"
-            />
-            <input
-              type="text"
-              placeholder="Teléfono"
-              value={form.contactoTelefono}
-              onChange={(e) =>
-                setForm({ ...form, contactoTelefono: e.target.value })
-              }
-              className="rounded-lg ring-1 ring-marfil px-3 py-2"
-            />
-            <input
-              type="email"
-              placeholder="Correo"
-              value={form.contactoEmail}
-              onChange={(e) =>
-                setForm({ ...form, contactoEmail: e.target.value })
-              }
-              className="rounded-lg ring-1 ring-marfil px-3 py-2"
-            />
-          </div>
-          <fieldset>
-            <legend className="text-xs uppercase tracking-widest text-cacao-mute mb-2">
-              Modalidades de pago aceptadas
-            </legend>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-cacao">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={form.aceptaUsdEfectivo}
-                  onChange={(e) =>
-                    setForm({ ...form, aceptaUsdEfectivo: e.target.checked })
-                  }
-                />
-                USD efectivo
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={form.aceptaUsdDivisa}
-                  onChange={(e) =>
-                    setForm({ ...form, aceptaUsdDivisa: e.target.checked })
-                  }
-                />
-                USD divisa (Zelle / transferencia)
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={form.aceptaBsBcvDolar}
-                  onChange={(e) =>
-                    setForm({ ...form, aceptaBsBcvDolar: e.target.checked })
-                  }
-                />
-                Bs · tasa BCV $
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={form.aceptaBsBcvEuro}
-                  onChange={(e) =>
-                    setForm({ ...form, aceptaBsBcvEuro: e.target.checked })
-                  }
-                />
-                Bs · tasa BCV €
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={form.aceptaBsParalela}
-                  onChange={(e) =>
-                    setForm({ ...form, aceptaBsParalela: e.target.checked })
-                  }
-                />
-                Bs · paralela
-              </label>
-            </div>
-          </fieldset>
-          <textarea
-            placeholder="Notas (opcional)"
-            value={form.notas}
-            onChange={(e) => setForm({ ...form, notas: e.target.value })}
-            rows={2}
-            className="w-full rounded-lg ring-1 ring-marfil px-3 py-2"
-          />
-          <div className="flex gap-2 pt-2">
-            <button
-              type="submit"
-              className="flex-1 rounded-lg bg-cacao text-white py-2 font-medium hover:bg-terracotta"
-            >
-              {editingId ? "Guardar cambios" : "Crear proveedor"}
-            </button>
-            <button
-              type="button"
-              onClick={resetForm}
-              className="rounded-lg ring-1 ring-marfil px-4 py-2 text-cacao hover:bg-marfil-soft"
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
+        <ProveedorForm
+          key={editingId ?? "nuevo"}
+          inicial={editando ?? undefined}
+          titulo={editingId ? "Editar proveedor" : "Nuevo proveedor"}
+          etiquetaGuardar={editingId ? "Guardar cambios" : "Crear proveedor"}
+          onGuardar={guardar}
+          onCancelar={resetForm}
+          className="mb-5"
+        />
       )}
 
       {loading ? (
@@ -410,6 +241,13 @@ export function ProveedoresClient() {
                       </span>
                     )}
                   </div>
+                  {(p.rif || p.zona) && (
+                    <div className="text-xs text-cacao-soft mt-0.5">
+                      {[p.rif, p.zona && `Despacha en ${p.zona}`]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  )}
                   {(p.contactoNombre ||
                     p.contactoTelefono ||
                     p.contactoEmail) && (
