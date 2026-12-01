@@ -2,24 +2,24 @@
 
 // Inventario como una sola pantalla: arriba "¿cómo estoy?" (tablero) y abajo
 // "¿qué hago?" (la lista de insumos). Lo de cada insumo vive en su Detalle; las
-// vistas de todos los insumos (uso diario, pérdidas, cambios) se abren desde
-// "Más" y vuelven con "← Volver al inventario". Arriba, dos pestañas: «Panel»
+// vistas de todos los insumos (pérdidas, cambios) se abren desde "Más" y
+// vuelven con "← Volver al inventario". El uso diario de todos ahora es la
+// pantalla Historial (/cocina/historial). Arriba, dos pestañas: «Panel»
 // primero (el tablero, ?vista=panel) y «Insumos» (el inventario de siempre,
 // la predeterminada, sin ?vista). La vista abierta se refleja en ?vista=
 // para que los enlaces viejos sigan funcionando.
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { InsumosClient } from "./InsumosClient";
 import { MermasClient } from "./MermasClient";
 import { AuditoriaClient } from "./AuditoriaClient";
-import { UsoDiarioClient } from "./UsoDiarioClient";
 import { PanelClient } from "./PanelClient";
 
 /** "alertas" ya no es una vista aparte: abre la lista filtrada en "Para pedir". */
-export type Vista = "catalogo" | "panel" | "uso" | "alertas" | "mermas" | "auditoria";
-type VistaGeneral = "uso" | "mermas" | "auditoria";
+export type Vista = "catalogo" | "panel" | "alertas" | "mermas" | "auditoria";
+type VistaGeneral = "mermas" | "auditoria";
 
 const TITULOS: Record<VistaGeneral, string> = {
-  uso: "Uso diario",
   mermas: "Pérdidas",
   auditoria: "Cambios de stock",
 };
@@ -29,12 +29,17 @@ export function InsumosTabs({
   insumoInicial = null,
 }: {
   vistaInicial: Vista;
-  /** Con vista "uso", abre el uso diario de este insumo; si no, su fila. */
+  /** Abre la ficha de este insumo. */
   insumoInicial?: string | null;
 }) {
+  const router = useRouter();
   const [vista, setVista] = useState<Vista>(vistaInicial === "alertas" ? "catalogo" : vistaInicial);
 
-  function ir(v: "catalogo" | "panel" | VistaGeneral) {
+  function ir(v: "catalogo" | "panel" | "uso" | VistaGeneral) {
+    if (v === "uso") {
+      router.push("/cocina/historial");
+      return;
+    }
     setVista(v);
     try {
       const url = new URL(window.location.href);
@@ -48,7 +53,7 @@ export function InsumosTabs({
     window.scrollTo({ top: 0 });
   }
 
-  if (vista === "uso" || vista === "mermas" || vista === "auditoria") {
+  if (vista === "mermas" || vista === "auditoria") {
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-marfil pb-3">
@@ -61,9 +66,6 @@ export function InsumosTabs({
             ← Volver al inventario
           </button>
         </div>
-        {vista === "uso" && (
-          <UsoDiarioClient insumoInicial={vistaInicial === "uso" ? insumoInicial : null} />
-        )}
         {vista === "mermas" && <MermasClient />}
         {vista === "auditoria" && <AuditoriaClient />}
       </div>

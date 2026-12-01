@@ -99,7 +99,7 @@ export function DetalleInsumo({
           {/* Resumen de uso (sin dinero en la ficha). */}
           <section>
             <h3 className="mb-3 font-display text-xs uppercase tracking-[0.3em] text-cacao-mute">
-              Uso diario
+              Historial
             </h3>
             <UsoDiarioClient insumoInicial={insumo.id} fijo />
           </section>

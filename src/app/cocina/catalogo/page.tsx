@@ -1,6 +1,6 @@
 import { Header } from "@/components/Header";
 import { MenuLista, type MenuItem } from "@/components/MenuLista";
-import { BoxIcon, TruckIcon, UtensilsIcon } from "@/components/icons";
+import { BoxIcon, ChartIcon, TruckIcon, UtensilsIcon } from "@/components/icons";
 import { chipNav } from "@/lib/navegacion.mjs";
 import { CabeceraPagina } from "@/components/CabeceraPagina";
 
@@ -10,6 +10,12 @@ const SUBMODULOS: MenuItem[] = [
     label: "Inventario",
     Icon: BoxIcon,
     desc: "Stock, precios y alertas de cada insumo. También el Panel de lo que está en uso.",
+  },
+  {
+    href: "/cocina/historial",
+    label: "Historial",
+    Icon: ChartIcon,
+    desc: "Cada día: compras, recetas, insumos, ventas y mermas, comparado con el promedio. Se descarga en PDF.",
   },
   {
     href: "/cocina/proveedores",
@@ -33,7 +39,7 @@ export default function CatalogoMateriasPrimasPage() {
         <CabeceraPagina
           modulo="cocina"
           titulo="Inventario"
-          descripcion="Ingredientes, proveedores y menaje. El Panel muestra lo que está en uso hoy."
+          descripcion="Ingredientes, su historial, proveedores y menaje. El Panel muestra lo que está en uso hoy."
         />
         <MenuLista items={SUBMODULOS} />
       </main>

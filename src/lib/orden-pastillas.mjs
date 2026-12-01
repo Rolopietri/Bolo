@@ -47,7 +47,7 @@ export const GRUPOS_HOME = [
     ...area("inventario"),
     accesos: [
       { id: "stock", href: "/cocina/insumos", label: "Inventario", dataGuia: "accion-stock" },
-      { id: "uso", href: "/cocina/insumos?vista=uso", label: "Uso diario" },
+      { id: "uso", href: "/cocina/historial", label: "Historial" },
       { id: "proveedores", href: "/cocina/proveedores", label: "Proveedores" },
       { id: "menaje", href: "/cocina/menaje", label: "Menaje" },
     ],

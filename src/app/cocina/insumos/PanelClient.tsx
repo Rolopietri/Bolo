@@ -15,7 +15,7 @@
 //  · Ventas     ventas desde que abrió la jornada (sin mermas)
 // Cada aro lleva solo nombre y cantidad, siempre dentro del círculo.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ErrorCarga } from "@/components/ErrorCarga";
 import { listInsumos } from "@/lib/data/cocina";
 import { extractError } from "@/lib/data/error";
@@ -68,9 +68,9 @@ function tramosEnUso(it: ItemEnUso): Tramo[] {
   ];
 }
 
-type AroDato = { key: string; nombre: string; cantidad: string; tramos: Tramo[]; colorCantidad?: string };
+export type AroDato = { key: string; nombre: string; cantidad: string; tramos: Tramo[]; colorCantidad?: string };
 
-function ArosCaja({ items, minS }: { items: AroDato[]; minS?: number }) {
+export function ArosCaja({ items, minS }: { items: AroDato[]; minS?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(360);
   useEffect(() => {
@@ -103,7 +103,7 @@ function Flecha({ color }: { color: string }) {
 }
 
 /** Un camino entre dos tarjetas. */
-function Camino({ etiqueta, color = NARANJA }: { etiqueta: string; color?: string }) {
+export function Camino({ etiqueta, color = NARANJA }: { etiqueta: string; color?: string }) {
   return (
     <div className="flex flex-col items-center gap-0.5 py-1" aria-hidden="true">
       <Flecha color={color} />
@@ -128,9 +128,9 @@ function DosCaminos() {
   );
 }
 
-function Zona({ eyebrow, titulo, children }: { eyebrow: string; titulo: string; children: ReactNode }) {
+export function Zona({ eyebrow, titulo, children }: { eyebrow: string; titulo: string; children: ReactNode }) {
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-2xl border border-marfil bg-white p-3">
+    <section className="flex min-w-0 break-inside-avoid flex-col gap-3 rounded-2xl border border-marfil bg-white p-3">
       <div>
         <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-cacao-mute">{eyebrow}</div>
         <h2 className="font-cinzel text-xl leading-tight text-cacao">{titulo}</h2>
@@ -140,7 +140,7 @@ function Zona({ eyebrow, titulo, children }: { eyebrow: string; titulo: string; 
   );
 }
 
-function Vacio({ children }: { children: ReactNode }) {
+export function Vacio({ children }: { children: ReactNode }) {
   return <p className="text-sm text-cacao-mute">{children}</p>;
 }
 
@@ -208,18 +208,19 @@ function Almacen({ categorias }: { categorias: CategoriaAlmacen[] }) {
   );
 }
 
-function Papelera({ fill }: { fill: number }) {
+export function Papelera({ fill }: { fill: number }) {
+  const clipId = `papelera-${useId().replace(/:/g, "")}`;
   const f = Math.max(0, Math.min(1, fill));
   const T = { x: 48, y: 100 };
   const cuerpo = `M${T.x - 30},${T.y - 72} L${T.x + 30},${T.y - 72} L${T.x + 24},${T.y} Q${T.x},${T.y + 4} ${T.x - 24},${T.y} Z`;
   return (
     <svg viewBox="0 0 96 120" width="100%" className="block shrink-0" style={{ maxWidth: 44 }} aria-hidden="true">
       <defs>
-        <clipPath id="panel-clip-merma">
+        <clipPath id={clipId}>
           <path d={cuerpo} />
         </clipPath>
       </defs>
-      <g clipPath="url(#panel-clip-merma)">
+      <g clipPath={`url(#${clipId})`}>
         <rect x={T.x - 34} y={T.y - 72} width={68} height={80} fill="#F1EEE7" />
         <rect x={T.x - 34} y={T.y - 72 * f} width={68} height={72 * f + 6} fill="#E15B4C" />
       </g>

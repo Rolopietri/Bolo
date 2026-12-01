@@ -1,0 +1,67 @@
+// Historial de Cocina: resumen por día y comparativa contra el promedio.
+// `npm run test:historial`.
+import { armarDias, compararDia, mermaProduccion, textoComparacion } from "../src/lib/historial.ts";
+
+let fallas = 0;
+function ok(nombre, cond) {
+  if (cond) console.log(`  ✓ ${nombre}`);
+  else {
+    fallas++;
+    console.error(`  ✕ ${nombre}`);
+  }
+}
+
+console.log("Historial: días");
+const fechas = ["2026-11-20", "2026-11-21", "2026-11-22"];
+const dias = armarDias({
+  fechas,
+  ventas: [
+    { fecha: "2026-11-20", producto: "Sanduche", cantidad: 6, usd: 51, esMerma: false },
+    { fecha: "2026-11-20", producto: "Lomito", cantidad: 3, usd: 41.25, esMerma: false },
+    { fecha: "2026-11-20", producto: "Sanduche", cantidad: 1, usd: 0, esMerma: true },
+    { fecha: "2026-11-22", producto: "Sanduche", cantidad: 5, usd: 42.5, esMerma: false },
+    { fecha: "2026-11-30", producto: "Fuera", cantidad: 5, usd: 99, esMerma: false },
+  ],
+  compras: [{ fecha: "2026-11-21", insumoId: "pan", cantidadBase: 20, usd: 10 }],
+  procesamientos: [
+    { fecha: "2026-11-20", insumoId: "lomito", crudo: 1000, procesado: 750 },
+    { fecha: "2026-11-20", insumoId: "lomito", crudo: 1000, procesado: 800 },
+  ],
+  perdidas: [{ fecha: "2026-11-22", insumoId: "queso", cantidad: -200 }],
+});
+ok("del más nuevo al más viejo", dias.map((d) => d.fecha).join() === "2026-11-22,2026-11-21,2026-11-20");
+const d20 = dias[2];
+ok("ventas del día en USD, sin la merma", d20.ventasUsd === 92.25 && d20.platos === 9);
+ok("platos ordenados por USD", d20.porPlato[0].nombre === "Sanduche");
+ok("merma de receta aparte", d20.mermasReceta.length === 1 && d20.mermasReceta[0].unidades === 1);
+ok("producción suma lotes del mismo insumo", d20.produccion[0].crudo === 2000 && d20.produccion[0].lotes === 2);
+ok("compras del día", dias[1].comprasUsd === 10 && dias[1].compras[0].cantidad === 20);
+ok("pérdida en positivo", dias[0].perdidas[0].cantidad === 200);
+ok("fuera del período no entra", dias.every((d) => d.ventasUsd !== 99));
+ok("hay movimiento", dias.every((d) => d.hayMovimiento));
+
+console.log("Historial: merma de producción");
+const m = mermaProduccion(d20.produccion);
+ok("crudo − útil", m.merma === 450 && m.crudo === 2000);
+ok("% de lo procesado", Math.abs((m.porc ?? 0) - 22.5) < 1e-9);
+ok("sin procesar: sin %", mermaProduccion([]).porc === null);
+
+console.log("Historial: comparativa");
+// Los datos reales de QA: 4 días parecidos. Antes la etiqueta solo salía con ±50 % y nunca se veía.
+const reales = [92.25, 104, 97.5, 114.5];
+const c = compararDia(114.5, reales);
+ok("promedio de los días con dato", Math.abs(c.promedio - 102.0625) < 1e-9 && c.dias === 4);
+ok("diferencia chica también se informa", c.estado === "normal" && textoComparacion(c) === "+12 % vs promedio");
+ok("días sin ventas no bajan el promedio", compararDia(10, [10, 0, 0, 30]).promedio === 20);
+ok("+25 % o más: alto", compararDia(13, [10, 10]).estado === "alto");
+ok("−25 % o menos: bajo", compararDia(7, [10, 10]).estado === "bajo");
+ok("con un solo día no hay promedio", compararDia(10, [10, 0]).estado === "sin_promedio");
+ok("día sin dato frente a un promedio", compararDia(0, [10, 12]).estado === "sin_dato");
+ok("igual al promedio", textoComparacion(compararDia(10, [10, 10])) === "igual al promedio");
+ok("menos lleva signo menos", textoComparacion(compararDia(5, [10, 10])) === "−50 % vs promedio");
+
+if (fallas) {
+  console.error(`\n${fallas} prueba(s) fallaron.`);
+  process.exit(1);
+}
+console.log("\nTodo bien.");
