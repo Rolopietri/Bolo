@@ -6,7 +6,9 @@
 // estado breve; nunca se muestran datos de ejemplo.
 //
 // Datos reales:
-//  · Almacén    listInsumos() (stock_actual, mínimo, categoría de compra)
+//  · Almacén    listInsumos() (stock_actual, stock_minimo, categoría) y, si no
+//               hay mínimo, el umbral de «se acaba pronto» (mismo consumo
+//               que Inventario: cargarConsumoYTasa)
 //  · Producción lotes abiertos (procesamientos_abiertos) y merma de los
 //               procesamientos desde que abrió la jornada
 //  · En uso     cocina_tablero_en_uso() (viene de la jornada anterior / habilitado hoy)
@@ -33,11 +35,14 @@ import {
   type CategoriaAlmacen,
   type ItemEnUso,
   type ItemMesa,
+  type LineaAlmacen,
   type LineaVenta,
   type ResumenMerma,
 } from "@/lib/tablero-en-uso";
 import { displayCantidad } from "@/lib/units";
 import { AroPanel, NARANJA, TURQUESA, VERDE_OSCURO, type Tramo } from "./AroPanel";
+import { cargarConsumoYTasa } from "./TableroInventario";
+import { ALERTA_PEDIR, FrascoAlmacen } from "./FrascoAlmacen";
 
 const REFRESCO_MS = 30000;
 const MAX_VENTAS = 8;
@@ -139,7 +144,36 @@ function Vacio({ children }: { children: ReactNode }) {
   return <p className="text-sm text-cacao-mute">{children}</p>;
 }
 
-const COLOR_ESTADO = { agotado: "#E15B4C", bajo: "#F0C14B", ok: TURQUESA, sin_minimo: "#D4CFC4" } as const;
+function FrascosCaja({ items }: { items: LineaAlmacen[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ancho, setAncho] = useState(360);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const medir = () => setAncho(Math.max(64, el.clientWidth));
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    medir();
+    return () => ro.disconnect();
+  }, []);
+  const fino = ancho < 480;
+  const gap = fino ? 8 : 10;
+  const size = tamanioAro(ancho, items.length, fino ? 96 : 108, fino ? 76 : 84, gap);
+  return (
+    <div ref={ref} className="flex w-full min-w-0 flex-wrap items-start" style={{ gap }} aria-label="Frascos del almacén">
+      {items.map((l) => (
+        <FrascoAlmacen
+          key={l.insumoId}
+          nombre={l.nombre}
+          cantidad={displayCantidad(l.cantidad, l.unidadBase)}
+          stock={l.cantidad}
+          referencia={l.referencia}
+          ancho={size}
+        />
+      ))}
+    </div>
+  );
+}
 
 function Almacen({ categorias }: { categorias: CategoriaAlmacen[] }) {
   const [abierta, setAbierta] = useState<string | null>(null);
@@ -162,22 +196,12 @@ function Almacen({ categorias }: { categorias: CategoriaAlmacen[] }) {
                 <div className="truncate text-sm font-bold text-cacao">{c.nombre}</div>
                 <div className="text-xs text-cacao-soft">
                   {c.n}
-                  {c.porPedir > 0 ? <span className="font-bold text-[#D64534]"> · {c.porPedir} por pedir</span> : null}
+                  {c.porPedir > 0 ? <span className="font-bold" style={{ color: ALERTA_PEDIR }}> · {c.porPedir} por pedir</span> : null}
                 </div>
               </button>
             ))}
           </div>
-          {elegida ? (
-            <ul aria-label={`Insumos de ${elegida.nombre}`} className="max-h-56 overflow-y-auto rounded-xl border border-marfil bg-white">
-              {elegida.items.map((l) => (
-                <li key={l.insumoId} className="flex items-center gap-2 border-b border-marfil-soft px-2.5 py-1.5 last:border-b-0">
-                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: COLOR_ESTADO[l.estado] }} />
-                  <span className="min-w-0 flex-1 truncate text-xs font-bold text-cacao" title={l.nombre}>{l.nombre}</span>
-                  <span className="text-xs font-bold text-cacao-soft">{displayCantidad(l.cantidad, l.unidadBase)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          {elegida ? <FrascosCaja items={elegida.items} /> : null}
         </>
       )}
     </Zona>
@@ -389,9 +413,13 @@ export function PanelClient() {
       const hoy = fechaCivilCaracas();
       const desde = inicio ? fechaCivilCaracas(new Date(inicio)) : hoy;
       const hasta = desde > hoy ? desde : hoy;
-      const [procs, ventas] = await Promise.all([listProcesamientosRango(desde, hasta), listVentasRango(desde, hasta)]);
+      const [procs, ventas, consumoPack] = await Promise.all([
+        listProcesamientosRango(desde, hasta),
+        listVentasRango(desde, hasta),
+        cargarConsumoYTasa(insumos),
+      ]);
       setDatos({
-        almacen: armarAlmacen(insumos),
+        almacen: armarAlmacen(insumos, consumoPack.consumo),
         mesa: armarMesa(lotes, insumos),
         merma: resumenMerma(procs, insumos),
         // Las recetas no tienen saldo: sin cantidadEnUso ninguna entra como subreceta.

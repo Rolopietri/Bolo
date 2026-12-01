@@ -13,7 +13,12 @@ import {
   ajustarTextoAro,
   anchoTexto,
   R_TEXTO,
+  referenciaFrasco,
+  llenadoFrasco,
+  ajustarTextoFrasco,
 } from "../src/lib/tablero-en-uso.ts";
+import { DIAS_SE_AGOTA_PRONTO, estimarDiasAgotar, seAgotaPronto } from "../src/lib/stock-liviano.ts";
+import { displayCantidad } from "../src/lib/units.ts";
 
 let fallas = 0;
 function ok(nombre, cond) {
@@ -212,6 +217,100 @@ console.log("── Texto dentro del aro ──");
   ok("palabra gigante en aro chico: recorta con «…» como último recurso", rarisimo.recortado && rarisimo.nombre.at(-1).endsWith("…"));
   ok("sin nombre: la cantidad sola, grande y centrada", (() => { const t = ajustarTextoAro("X", "22,06 kg", 96, false); return t.nombre.length === 0 && t.fsCantidad > 14 && t.yCantidad === 70; })());
   ok("un aro más chico lleva letra más chica o igual", ajustarTextoAro("QA PAN DE SANDUCHE", "20,00 unidad", 76).fsNombre <= ajustarTextoAro("QA PAN DE SANDUCHE", "20,00 unidad", 148).fsNombre);
+}
+
+console.log("── Frascos del Almacén ──");
+{
+  const min = referenciaFrasco(1000, { total: 100, diasConConsumo: 4 });
+  ok("con mínimo, gana stock_minimo (el umbral de Para pedir)", min.origen === "minimo" && min.valor === 1000);
+  ok("mínimo 0 no es umbral", referenciaFrasco(0, null).origen === "ninguno");
+  ok("mínimo null y sin consumo: sin rayita", referenciaFrasco(null, null).origen === "ninguno" && referenciaFrasco(undefined, undefined).valor === null);
+  ok("un solo día de consumo no alcanza para se acaba pronto", referenciaFrasco(null, { total: 10, diasConConsumo: 1 }).origen === "ninguno");
+
+  const consumo = { total: 14, diasConConsumo: 2 };
+  const r = referenciaFrasco(null, consumo);
+  ok("sin mínimo, la rayita es 3 × el promedio diario", r.origen === "se_agota_pronto" && cerca(r.valor, (14 / 2) * DIAS_SE_AGOTA_PRONTO));
+  const enRayita = estimarDiasAgotar({ stockLibre: r.valor, consumido: 14, diasConConsumo: 2 });
+  ok("en la rayita, seAgotaPronto es cierto", seAgotaPronto(enRayita));
+  const arriba = estimarDiasAgotar({ stockLibre: r.valor + 14 / 2, consumido: 14, diasConConsumo: 2 });
+  ok("un día de consumo por encima de la rayita ya no es pronto", arriba.estado === "estimado" && !seAgotaPronto(arriba));
+  ok("mínimo 0 cae a se acaba pronto si hay ritmo", referenciaFrasco(0, consumo).origen === "se_agota_pronto");
+
+  const lleno = llenadoFrasco(3000, 1000);
+  ok("3 × referencia llena el frasco", cerca(lleno.fill, 1) && lleno.marca && !lleno.alerta);
+  const justo = llenadoFrasco(1000, 1000);
+  ok("en la referencia, un tercio y sin alerta", cerca(justo.fill, 1 / 3) && justo.marca && !justo.alerta);
+  const bajo = llenadoFrasco(500, 1000);
+  ok("por debajo de la rayita, tono de alerta", bajo.alerta && bajo.marca && cerca(bajo.fill, 500 / 3000) && bajo.fill < 1 / 3);
+  const vacio = llenadoFrasco(0, 1000);
+  ok("stock 0: frasco vacío, con rayita", vacio.fill === 0 && vacio.marca && !vacio.alerta);
+  const sin = llenadoFrasco(12, null);
+  ok("sin umbral y con stock: lleno, sin rayita", sin.fill === 1 && !sin.marca && !sin.alerta);
+  ok("sin umbral y stock 0: vacío, sin rayita", llenadoFrasco(0, null).fill === 0 && !llenadoFrasco(0, null).marca);
+  ok("más de 3× no pasa de lleno", llenadoFrasco(9000, 1000).fill === 1);
+  ok("stock negativo se trata como vacío", llenadoFrasco(-4, 10).fill === 0 && llenadoFrasco(-4, 10).marca);
+
+  const ins = (o) => ({ id: "x", nombre: "X", unidadBase: "g", stockTotal: 0, stockComprometido: 0, stockMinimo: null, activo: true, categoriaCompra: "Proteínas", ...o });
+  const alm = armarAlmacen(
+    [
+      ins({ id: "a", nombre: "QA LOMITO", stockTotal: 288, stockMinimo: 1000 }),
+      ins({ id: "d", nombre: "QA QUESO BLANCO", stockTotal: 10, categoriaCompra: "Lácteos" }),
+      ins({ id: "e", nombre: "Cebolla", stockTotal: 10, categoriaCompra: "Vegetales" }),
+    ],
+    new Map([
+      ["a", consumo],
+      ["d", consumo],
+      ["e", { total: 3, diasConConsumo: 1 }],
+    ]),
+  );
+  const lomito = alm[0].items.find((i) => i.insumoId === "a");
+  ok("la línea guarda el mínimo aunque también haya consumo", lomito?.origenReferencia === "minimo" && lomito.referencia === 1000);
+  const queso = alm.find((c) => c.nombre === "Lácteos")?.items[0];
+  ok("sin mínimo, la línea usa se acaba pronto", queso?.origenReferencia === "se_agota_pronto" && cerca(queso.referencia, 21));
+  const ceb = alm.find((c) => c.nombre === "Vegetales y frutas")?.items[0];
+  ok("sin mínimo y sin ritmo: la línea no inventa rayita", ceb?.origenReferencia === "ninguno" && ceb.referencia === null);
+  const cant = displayCantidad(288.5, "g");
+  ok("la cantidad del frasco lleva dos decimales", cant === "288,50 g");
+}
+
+console.log("── Texto del frasco ──");
+{
+  const nombres = [
+    "QA Pandasan", "QA PAN DE SANDUCHE", "QA LOMITO", "QA CEBOLLA", "QA QUESO BLANCO", "Pechuga de pollo deshuesada",
+    "Jugo de naranja natural", "Aderezo de ajo", "A", "Pseudoanticonstitucionalmente", "Pan de hamburguesa con ajonjolí",
+  ];
+  const cantidades = ["25,00 unidad", "22,06 kg", "10.597,00 unidad", "0,50 g"];
+  const anchos = [76, 84, 96, 108];
+  let casos = 0;
+  let fuera = 0;
+  let chico = 0;
+  let sinTitulo = 0;
+  for (const n of nombres) {
+    for (const q of cantidades) {
+      for (const w of anchos) {
+        const t = ajustarTextoFrasco(n, q, w);
+        casos += 1;
+        const lineas = [...t.nombre.map((l) => [l, t.fsNombre]), [t.cantidad, t.fsCantidad]];
+        for (const [txt, fs] of lineas) {
+          if (anchoTexto(txt, fs) > w + 1e-6) fuera += 1;
+          if (fs < 5) chico += 1;
+        }
+        if (!t.recortado && t.nombre.join("").replace(/\s/g, "") !== n.replace(/\s/g, "")) sinTitulo += 1;
+        if (t.recortado && !t.nombre.some((l) => l.endsWith("…"))) sinTitulo += 1;
+        if (t.nombre.length > 2) sinTitulo += 1;
+      }
+    }
+  }
+  ok(`${casos} combinaciones: ninguna línea se sale del ancho`, fuera === 0);
+  ok("ninguna letra del frasco por debajo de 5", chico === 0);
+  ok("sin recorte el nombre sale completo; con recorte, termina en «…»", sinTitulo === 0);
+  const corto = ajustarTextoFrasco("QA LOMITO", "288,50 g", 96);
+  ok("nombre corto: una línea, sin recortar", corto.nombre.join("|") === "QA LOMITO" && !corto.recortado);
+  const largo = ajustarTextoFrasco("QA PAN DE SANDUCHE", "20,00 unidad", 96);
+  ok("nombre largo: parte por palabras, no por letras", largo.nombre.join("|") === "QA PAN DE|SANDUCHE" && !largo.recortado);
+  const gigante = ajustarTextoFrasco("W".repeat(80), "1,00 kg", 72);
+  ok("palabra gigante en frasco chico: recorta con «…» como último recurso", gigante.recortado && gigante.nombre.at(-1).endsWith("…"));
+  ok("un frasco más chico lleva letra más chica o igual", ajustarTextoFrasco("QA PAN DE SANDUCHE", "20,00 unidad", 76).fsNombre <= ajustarTextoFrasco("QA PAN DE SANDUCHE", "20,00 unidad", 108).fsNombre);
 }
 
 if (fallas) {
