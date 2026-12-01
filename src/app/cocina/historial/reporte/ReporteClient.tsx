@@ -4,7 +4,6 @@
 // «Imprimir / Guardar PDF» el navegador abre su diálogo (destino «Guardar como
 // PDF» para el archivo). Sin librerías: @media print + window.print().
 
-import { useMemo } from "react";
 import Link from "next/link";
 import { useJornadaHoy } from "@/components/JornadaProvider";
 import { ErrorCarga } from "@/components/ErrorCarga";
@@ -19,15 +18,8 @@ import {
   type Rango,
 } from "@/lib/historial";
 import { useDatosHistorial } from "../_datos";
-import {
-  Comparativa,
-  ContenidoDia,
-  ResumenDia,
-  TotalesPeriodo,
-  comparacionesDelDia,
-  fDia,
-  fechaLarga,
-} from "../_Reporte";
+import { fDia, fechaLarga } from "../_Reporte";
+import { ReporteCompacto } from "../_Periodo";
 
 export function ReporteClient({
   fecha,
@@ -55,7 +47,6 @@ export function ReporteClient({
     contexto.desde,
     contexto.hasta,
   );
-  const cmps = useMemo(() => comparacionesDelDia(dias), [dias]);
   const rangoTexto = textoRango(contexto, periodo && contexto.desde === rango.desde ? periodo : null);
   const volver = `/cocina/historial${queryHistorial({ periodo, rango, filtro })}`;
   const titulo = fecha ? `Reporte del día · ${fDia(fecha, hoy)}${fecha === hoy ? ` ${fechaLarga(fecha)}` : ""}` : `Reporte · ${rangoTexto}`;
@@ -68,8 +59,6 @@ export function ReporteClient({
   }
 
   if (error) return <ErrorCarga que="el reporte" detalle={error} onReintentar={reintentar} />;
-
-  const diasMostrar = fecha ? dias.filter((d) => d.fecha === fecha) : dias;
 
   return (
     <div>
@@ -99,7 +88,7 @@ export function ReporteClient({
           Imprimir / Guardar PDF
         </button>
         <p className="w-full text-[11px] text-cacao-mute">
-          Para guardar el archivo, en el diálogo de impresión elige «Guardar como PDF» como destino.
+          Para el archivo, elige «Guardar como PDF» en el diálogo.
         </p>
       </div>
 
@@ -115,47 +104,16 @@ export function ReporteClient({
         {cargando ? (
           <p className="py-10 text-center text-cacao-soft">Cargando…</p>
         ) : (
-          <>
-            <Comparativa
-              dias={dias}
-              filtro={filtro}
-              hoy={hoy}
-              referencia={fecha ?? contexto.hasta}
-              rangoTexto={rangoTexto}
-              insumosUsd={insumosUsd}
-            />
-            {fecha ? null : <TotalesPeriodo dias={dias} insumosUsd={insumosUsd} insumosPorDia={insumosPorDia} filtro={filtro} />}
-            <div className="space-y-4">
-              {diasMostrar.map((d) => {
-                const filasInsumo = insumosPorDia.get(d.fecha) ?? [];
-                const vacio = !d.hayMovimiento && filasInsumo.length === 0;
-                const cmp = cmps.get(d.fecha);
-                return (
-                  <section key={d.fecha} className="space-y-2">
-                    {fecha ? null : (
-                      <h2 className="break-after-avoid border-b border-marfil pb-1 font-cinzel text-lg text-cacao first-letter:uppercase">
-                        {fDia(d.fecha, hoy)}
-                        {vacio ? <span className="ml-3 font-sans text-xs text-cacao-mute">sin movimientos</span> : null}
-                      </h2>
-                    )}
-                    {fecha && cmp ? (
-                      <ResumenDia dia={d} filasInsumo={filasInsumo} cmp={cmp} filtro={filtro} />
-                    ) : null}
-                    {vacio && !fecha ? null : (
-                      <ContenidoDia
-                        dia={d}
-                        filasInsumo={filasInsumo}
-                        cmp={cmps.get(d.fecha)!}
-                        insumoPorId={insumoPorId}
-                        filtro={filtro}
-                        enlaces={false}
-                      />
-                    )}
-                  </section>
-                );
-              })}
-            </div>
-          </>
+          <ReporteCompacto
+            modo={fecha ? "dia" : "periodo"}
+            fecha={fecha}
+            dias={dias}
+            filtro={filtro}
+            hoy={hoy}
+              insumosPorDia={insumosPorDia}
+            insumosUsd={insumosUsd}
+            insumoPorId={insumoPorId}
+          />
         )}
       </article>
     </div>

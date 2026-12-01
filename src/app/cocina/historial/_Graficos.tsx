@@ -1,15 +1,14 @@
 "use client";
 
-// Gráficos del Historial: barras por día con la línea del promedio y la
-// barra de un día contra su promedio. SVG y CSS, sin librerías, para que se
-// vean igual en pantalla y al imprimir.
+// Gráficos del Historial: barras por día con ejes, leyenda y la línea del
+// promedio rotulada. SVG y CSS, sin librerías, para que se vean igual en
+// pantalla y al imprimir.
 
 import { useEffect, useRef, useState } from "react";
 import {
   UMBRAL_COMPARACION,
-  textoComparacion,
+  ejeY,
   tonoComparacion,
-  type Comparacion,
   type Semantica,
   type Tono,
 } from "@/lib/historial";
@@ -44,23 +43,20 @@ export function tonoDeValor(valor: number, promedio: number | null, sem: Semanti
   return tonoComparacion({ estado, variacion: v, promedio, dias: 2 }, sem);
 }
 
-/** Pastilla «+33 % vs promedio». */
-export function ChipComparacion({ c, sem }: { c: Comparacion; sem: Semantica }) {
-  const t = TONOS[tonoComparacion(c, sem)];
-  return (
-    <span
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-px text-[10px] font-bold"
-      style={{ color: t.texto, background: t.fondo }}
-    >
-      {textoComparacion(c)}
-    </span>
-  );
-}
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const TINTA = "#1D1D1B";
+const GRIS = "#6B665B";
+
+export type SerieLinea = { nombre: string; color: string; valor: (fecha: string) => number };
 
 /**
- * Barras verticales, una por día (del más viejo al más nuevo), con la línea
- * punteada del promedio. Cada barra lleva el color de su comparación con el
- * promedio; el día marcado lleva un borde negro y su número en negrita.
+ * Barras verticales, una por día (del más viejo al más nuevo):
+ *  • eje con montos a la izquierda y fechas legibles (día y mes) abajo;
+ *  • cada barra con el color de su comparación con el promedio;
+ *  • la línea punteada del promedio, con su valor escrito al lado;
+ *  • opcional: una segunda serie en línea (p. ej. costos) sobre la misma escala;
+ *  • el día de referencia con borde negro y su fecha resaltada.
+ * La leyenda va aparte (`LeyendaGrafico`), justo debajo.
  */
 export function BarrasPeriodo({
   dias,
@@ -69,14 +65,26 @@ export function BarrasPeriodo({
   sem,
   etiqueta,
   formato,
+  eje,
+  linea,
+  detalle,
+  alto = 180,
   onElegir,
 }: {
   dias: { fecha: string; valor: number }[];
   promedio: number | null;
   marcado?: string | null;
   sem: Semantica;
+  /** Número del día («20»). */
   etiqueta: (fecha: string) => string;
+  /** Monto completo, para el promedio y el texto al tocar. */
   formato: (n: number) => string;
+  /** Monto corto para el eje y las barras («$1.2k»). */
+  eje?: (n: number) => string;
+  linea?: SerieLinea;
+  /** Texto al pasar el dedo o el mouse por un día. */
+  detalle?: (fecha: string) => string;
+  alto?: number;
   onElegir?: (fecha: string) => void;
 }) {
   // El ancho real en px (el alto es fijo): el texto queda del mismo tamaño
@@ -86,87 +94,176 @@ export function BarrasPeriodo({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const medir = () => setW(Math.max(200, el.clientWidth));
+    const medir = () => setW(Math.max(240, el.clientWidth));
     const ro = new ResizeObserver(medir);
     ro.observe(el);
     medir();
     return () => ro.disconnect();
   }, []);
-  const max = Math.max(1e-9, promedio ?? 0, ...dias.map((d) => d.valor)) * 1.12;
+  const corto = eje ?? ((n: number) => String(Math.round(n * 10) / 10).replace(".", ","));
+  const valoresLinea = linea ? dias.map((d) => linea.valor(d.fecha)) : [];
+  const { tope, marcas } = ejeY(Math.max(1e-9, promedio ?? 0, ...dias.map((d) => d.valor), ...valoresLinea));
   const n = Math.max(1, dias.length);
-  const H = 130;
-  const base = H - 16;
-  const paso = W / n;
-  const ancho = Math.max(3, Math.min(30, paso * 0.66));
-  const yProm = promedio != null && promedio > 0 ? base - (promedio / max) * (base - 8) : null;
-  const cadaCuanto = Math.max(1, Math.ceil((n * 22) / W));
+  const mi = 40; // margen izquierdo (montos del eje)
+  const md = 6;
+  const arriba = 16; // aire para el monto de la barra más alta
+  const abajo = 34; // día y mes
+  const H = alto;
+  const base = H - abajo;
+  const plotW = W - mi - md;
+  const paso = plotW / n;
+  const ancho = Math.max(3, Math.min(28, paso * 0.68));
+  const yDe = (v: number) => base - (v / tope) * (base - arriba);
+  const yProm = promedio != null && promedio > 0 ? yDe(promedio) : null;
+  const cadaCuanto = Math.max(1, Math.ceil((n * 20) / plotW));
+  const conMontos = paso >= 30; // caben los montos sobre todas las barras
+  const mayor = dias.reduce((m, d) => (d.valor > m.valor ? d : m), dias[0] ?? { fecha: "", valor: 0 });
+  const cx = (i: number) => mi + i * paso + paso / 2;
+  const etiquetaProm = promedio != null ? `Promedio ${formato(promedio)}` : "";
+  const anchoEtiq = etiquetaProm.length * 6.1 + 12;
+
+  // Línea de la segunda serie: se corta donde un día no tuvo valor.
+  let trazo = "";
+  let previo = false;
+  dias.forEach((d, i) => {
+    const v = linea ? linea.valor(d.fecha) : 0;
+    if (!(v > 0)) {
+      previo = false;
+      return;
+    }
+    trazo += `${previo ? "L" : "M"}${cx(i).toFixed(1)} ${yDe(v).toFixed(1)} `;
+    previo = true;
+  });
+
   return (
     <div ref={ref} className="w-full">
-    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label="Barras por día con el promedio">
-      <line x1={0} x2={W} y1={base} y2={base} stroke="#D9D4C7" strokeWidth={1} />
-      {dias.map((d, i) => {
-        const h = d.valor > 0 ? Math.max(2, (d.valor / max) * (base - 8)) : 0;
-        const x = i * paso + (paso - ancho) / 2;
-        const es = d.fecha === marcado;
-        return (
-          <g
-            key={d.fecha}
-            onClick={onElegir ? () => onElegir(d.fecha) : undefined}
-            style={onElegir ? { cursor: "pointer" } : undefined}
-          >
-            <title>{`${etiqueta(d.fecha)}: ${formato(d.valor)}`}</title>
-            <rect x={i * paso} y={0} width={paso} height={H} fill="transparent" />
-            {h > 0 ? (
-              <rect
-                x={x}
-                y={base - h}
-                width={ancho}
-                height={h}
-                rx={Math.min(4, ancho / 2)}
-                fill={TONOS[tonoDeValor(d.valor, promedio, sem)].barra}
-                stroke={es ? "#1D1D1B" : "none"}
-                strokeWidth={es ? 2 : 0}
-              />
-            ) : (
-              <circle cx={x + ancho / 2} cy={base - 2} r={1.6} fill={SIN_DATO} />
-            )}
-            {i % cadaCuanto === 0 || es ? (
-              <text x={i * paso + paso / 2} y={H - 3} textAnchor="middle" fontSize={10} fill={es ? "#1D1D1B" : "#8A8478"} fontWeight={es ? 800 : 400}>
-                {etiqueta(d.fecha)}
-              </text>
-            ) : null}
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label="Gráfico por día con el promedio">
+        {marcas.map((m) => (
+          <g key={m}>
+            <line x1={mi} x2={W - md} y1={yDe(m)} y2={yDe(m)} stroke={m === 0 ? "#CFC9BA" : PISTA} strokeWidth={1} />
+            <text x={mi - 6} y={yDe(m) + 3.5} textAnchor="end" fontSize={10.5} fill={GRIS} className="tabular-nums">
+              {m === 0 ? "0" : corto(m)}
+            </text>
           </g>
-        );
-      })}
-      {yProm != null ? (
-        <>
-          <line x1={0} x2={W} y1={yProm} y2={yProm} stroke="#1D1D1B" strokeWidth={1.2} strokeDasharray="4 3" />
-          <text x={W - 2} y={yProm - 3} textAnchor="end" fontSize={10} fill="#1D1D1B" fontWeight={700}>
-            promedio {formato(promedio ?? 0)}
-          </text>
-        </>
-      ) : null}
-    </svg>
+        ))}
+        {dias.map((d, i) => {
+          const h = d.valor > 0 ? Math.max(2, (d.valor / tope) * (base - arriba)) : 0;
+          const x = cx(i) - ancho / 2;
+          const es = d.fecha === marcado;
+          const mes = Number(d.fecha.slice(5, 7)) - 1;
+          const cambiaMes = i === 0 || d.fecha.slice(5, 7) !== dias[i - 1].fecha.slice(5, 7);
+          const muestraDia = i % cadaCuanto === 0 || es;
+          const muestraMonto = d.valor > 0 && (conMontos || es || (d.fecha === mayor.fecha && mayor.valor > 0));
+          return (
+            <g
+              key={d.fecha}
+              onClick={onElegir ? () => onElegir(d.fecha) : undefined}
+              style={onElegir ? { cursor: "pointer" } : undefined}
+            >
+              <title>{detalle ? detalle(d.fecha) : `${etiqueta(d.fecha)} ${MESES[mes]}: ${formato(d.valor)}`}</title>
+              <rect x={mi + i * paso} y={0} width={paso} height={H} fill="transparent" />
+              {h > 0 ? (
+                <rect
+                  x={x}
+                  y={base - h}
+                  width={ancho}
+                  height={h}
+                  rx={Math.min(4, ancho / 2)}
+                  fill={TONOS[tonoDeValor(d.valor, promedio, sem)].barra}
+                  stroke={es ? TINTA : "none"}
+                  strokeWidth={es ? 2 : 0}
+                />
+              ) : (
+                <circle cx={cx(i)} cy={base - 2} r={1.8} fill={SIN_DATO} />
+              )}
+              {muestraMonto ? (
+                <text x={cx(i)} y={base - h - 4} textAnchor="middle" fontSize={es ? 10.5 : 10} fill={TINTA} fontWeight={es ? 800 : 600} stroke="#fff" strokeWidth={3} paintOrder="stroke" className="tabular-nums">
+                  {corto(d.valor)}
+                </text>
+              ) : null}
+              {muestraDia ? (
+                es ? (
+                  <>
+                    <rect x={cx(i) - 10} y={base + 5} width={20} height={16} rx={8} fill={TINTA} />
+                    <text x={cx(i)} y={base + 17} textAnchor="middle" fontSize={11} fill="#fff" fontWeight={800}>
+                      {etiqueta(d.fecha)}
+                    </text>
+                  </>
+                ) : (
+                  <text x={cx(i)} y={base + 17} textAnchor="middle" fontSize={11} fill="#3B3A35">
+                    {etiqueta(d.fecha)}
+                  </text>
+                )
+              ) : null}
+              {cambiaMes ? (
+                <text x={cx(i)} y={base + 30} textAnchor="middle" fontSize={10} fill={GRIS} fontWeight={700}>
+                  {MESES[mes]}
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
+        {linea && trazo ? (
+          <g pointerEvents="none">
+            <path d={trazo} fill="none" stroke={linea.color} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />
+            {dias.map((d, i) => {
+              const v = linea.valor(d.fecha);
+              return v > 0 ? <circle key={d.fecha} cx={cx(i)} cy={yDe(v)} r={3} fill="#fff" stroke={linea.color} strokeWidth={2} /> : null;
+            })}
+          </g>
+        ) : null}
+        {yProm != null ? (
+          <g pointerEvents="none">
+            <line x1={mi} x2={W - md} y1={yProm} y2={yProm} stroke={TINTA} strokeWidth={2} strokeDasharray="7 4" />
+            <rect x={W - md - anchoEtiq} y={yProm - 20} width={anchoEtiq} height={16} rx={8} fill="#fff" fillOpacity={0.94} stroke={TINTA} strokeWidth={1} />
+            <text x={W - md - anchoEtiq / 2} y={yProm - 8.5} textAnchor="middle" fontSize={10.5} fill={TINTA} fontWeight={700} className="tabular-nums">
+              {etiquetaProm}
+            </text>
+          </g>
+        ) : null}
+      </svg>
     </div>
   );
 }
 
-/**
- * Lo de un día contra su promedio: la barra es el día y la raya negra el
- * promedio. Sin promedio (menos de 2 días con dato) va solo la barra.
- */
-export function BarraVsPromedio({ valor, c, sem, max }: { valor: number; c: Comparacion; sem: Semantica; max?: number }) {
-  const tope = Math.max(1e-9, max ?? 0, valor, c.estado === "sin_promedio" ? 0 : c.promedio) * 1.15;
-  const ancho = Math.min(100, (valor / tope) * 100);
-  const marca = c.estado === "sin_promedio" || !(c.promedio > 0) ? null : Math.min(100, (c.promedio / tope) * 100);
+export type ItemLeyenda =
+  | { tipo: "barra"; color: string; texto: string }
+  | { tipo: "linea"; color: string; texto: string }
+  | { tipo: "punteada"; texto: string }
+  | { tipo: "dia"; texto: string };
+
+/** Muestras reales (mismos colores y trazos que el gráfico) con su significado. */
+export function LeyendaGrafico({ items }: { items: ItemLeyenda[] }) {
   return (
-    <div className="relative h-2.5 w-full rounded-full" style={{ background: PISTA }} aria-hidden="true">
-      <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${ancho}%`, background: TONOS[tonoComparacion(c, sem)].barra }} />
-      {marca != null ? (
-        <div className="absolute -top-1 -bottom-1 w-[2px] rounded bg-[#1D1D1B]" style={{ left: `calc(${marca}% - 1px)` }} />
-      ) : null}
-    </div>
+    <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] leading-none text-cacao-soft">
+      {items.map((it) => (
+        <li key={it.texto} className="inline-flex items-center gap-1.5">
+          <svg width={18} height={12} viewBox="0 0 18 12" aria-hidden="true" className="shrink-0">
+            {it.tipo === "barra" ? <rect x={3} y={1} width={12} height={10} rx={3} fill={it.color} /> : null}
+            {it.tipo === "linea" ? (
+              <>
+                <line x1={0} x2={18} y1={6} y2={6} stroke={it.color} strokeWidth={2.4} strokeLinecap="round" />
+                <circle cx={9} cy={6} r={3} fill="#fff" stroke={it.color} strokeWidth={2} />
+              </>
+            ) : null}
+            {it.tipo === "punteada" ? <line x1={0} x2={18} y1={6} y2={6} stroke={TINTA} strokeWidth={2} strokeDasharray="5 3" /> : null}
+            {it.tipo === "dia" ? <rect x={1} y={1} width={16} height={10} rx={5} fill={TINTA} /> : null}
+          </svg>
+          <span>{it.texto}</span>
+        </li>
+      ))}
+    </ul>
   );
+}
+
+/** Leyenda de los colores de las barras según lo que significa «más» en esa medida. */
+export function leyendaBarras(sem: Semantica): ItemLeyenda[] {
+  const n: ItemLeyenda = { tipo: "barra", color: TONOS.normal.barra, texto: "Normal" };
+  if (sem === "mas_mejor")
+    return [n, { tipo: "barra", color: TONOS.bueno.barra, texto: "Alto (+25 %)" }, { tipo: "barra", color: TONOS.malo.barra, texto: "Flojo (−25 %)" }];
+  if (sem === "mas_peor")
+    return [n, { tipo: "barra", color: TONOS.malo.barra, texto: "Alto (+25 %)" }, { tipo: "barra", color: TONOS.bueno.barra, texto: "Bajo (−25 %)" }];
+  return [n, { tipo: "barra", color: TONOS.atencion.barra, texto: "Fuera de lo común (±25 %)" }];
 }
 
 /** Barra simple de proporción (compras, platos). */

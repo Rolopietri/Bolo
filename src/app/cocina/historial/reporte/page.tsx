@@ -22,9 +22,8 @@ export default async function ReporteHistorialPage({
         <CabeceraPagina
           modulo="cocina"
           titulo="Vista previa"
-          descripcion="Así sale el reporte. Imprímelo o guárdalo en PDF si lo necesitas."
           volver={{ href: "/cocina/historial", label: "Historial" }}
-          className="mb-6 print:hidden"
+          className="mb-4 print:hidden"
         />
         <ReporteClient
           fecha={esFechaISO(uno("fecha")) ? uno("fecha") : undefined}

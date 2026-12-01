@@ -24,7 +24,7 @@ export default async function HistorialPage({
         <CabeceraPagina
           modulo="cocina"
           titulo="Historial"
-          descripcion="Cada día en un vistazo: compras, platos, insumos, ventas y mermas."
+          descripcion="Ventas, costos y ganancia del período en un solo reporte."
         />
         <HistorialClient
           periodoInicial={periodo}

@@ -3,6 +3,12 @@
 import {
   armarDias,
   compararDia,
+  consolidarCompras,
+  consolidarInsumos,
+  consolidarMermas,
+  consolidarPlatos,
+  ejeY,
+  usdCompacto,
   leerSecciones,
   mermaProduccion,
   queryHistorial,
@@ -82,7 +88,7 @@ ok("justo ±25 % ya se marca", compararDia(12.5, [10, 10]).estado === "alto" && 
 ok("24 % sigue normal", compararDia(12.4, [10, 10]).estado === "normal" && compararDia(7.6, [10, 10]).estado === "normal");
 ok("ventas/platos: normal azul, alto verde, flojo rojo", tonoComparacion(normal, "mas_mejor") === "normal" && tonoComparacion(alto, "mas_mejor") === "bueno" && tonoComparacion(bajo, "mas_mejor") === "malo");
 ok("mermas: más es malo", tonoComparacion(alto, "mas_peor") === "malo" && tonoComparacion(bajo, "mas_peor") === "bueno");
-ok("insumos/compras: cualquier desvío es atención", tonoComparacion(alto, "neutra") === "atencion" && tonoComparacion(bajo, "neutra") === "atencion" && tonoComparacion(normal, "neutra") === "normal");
+ok("costos/compras: cualquier desvío es atención", tonoComparacion(alto, "neutra") === "atencion" && tonoComparacion(bajo, "neutra") === "atencion" && tonoComparacion(normal, "neutra") === "normal");
 ok("sin promedio no tiene color de comparación", tonoComparacion(compararDia(10, [10, 0]), "mas_mejor") === "ninguno");
 
 console.log("Historial: rango libre");
@@ -106,23 +112,49 @@ console.log("Historial: filtro múltiple");
 ok("vacío = todo", leerSecciones(null).length === 0 && leerSecciones("").length === 0 && textoSecciones([]) === "Todo");
 ok("combinación en orden de flujo", leerSecciones("mermas,compras").join() === "compras,mermas");
 ok("recetas era platos", leerSecciones("recetas").join() === "platos");
+ok("insumos ahora es costos (el enlace viejo sigue valiendo)", leerSecciones("insumos").join() === "costos" && leerSecciones("ventas,costos").join() === "costos,ventas");
+ok("la parte se llama Costos", textoSecciones(["costos"]) === "Costos");
 ok("lo desconocido se ignora", leerSecciones("x,ventas").join() === "ventas");
 ok("texto de la combinación", textoSecciones(["compras", "mermas"]) === "Compras + Mermas");
 
 console.log("Historial: ganancia bruta");
 const g = gananciaBruta(408.25, [100.37]);
-ok("ventas menos insumos", Math.abs((g.ganancia ?? 0) - 307.88) < 1e-9 && Math.abs((g.margen ?? 0) - 307.88 / 408.25) < 1e-9);
-ok("texto con margen", textoGanancia(g) === "ventas menos insumos · 75 % de margen");
-ok("sin ventas: sin %", textoGanancia(gananciaBruta(0, [10])) === "ventas menos insumos" && gananciaBruta(0, [10]).ganancia === -10);
-ok("sin ventas ni insumos", textoGanancia(gananciaBruta(0, [])) === "sin ventas ni insumos" && gananciaBruta(0, []).ganancia === 0);
-ok("ventas sin insumos: 100 %", textoGanancia(gananciaBruta(50, [])) === "ventas menos insumos · 100 % de margen");
+ok("ventas menos costos", Math.abs((g.ganancia ?? 0) - 307.88) < 1e-9 && Math.abs((g.margen ?? 0) - 307.88 / 408.25) < 1e-9);
+ok("texto con margen", textoGanancia(g) === "ventas menos costos · 75 % de margen");
+ok("sin ventas: sin %", textoGanancia(gananciaBruta(0, [10])) === "ventas menos costos" && gananciaBruta(0, [10]).ganancia === -10);
+ok("sin ventas ni costos", textoGanancia(gananciaBruta(0, [])) === "sin ventas ni costos" && gananciaBruta(0, []).ganancia === 0);
+ok("ventas sin insumos: 100 %", textoGanancia(gananciaBruta(50, [])) === "ventas menos costos · 100 % de margen");
 const falta = gananciaBruta(100, [20, null, 10]);
 ok("si falta un costo no se inventa", falta.ganancia === null && falta.costo === null && falta.sinCosto === 1);
 ok("texto si falta 1", textoGanancia(falta) === "falta el costo de 1 insumo");
 ok("texto si faltan varios", textoGanancia(gananciaBruta(100, [null, null])) === "falta el costo de 2 insumos");
-ok("margen negativo se redondea", textoGanancia(gananciaBruta(80, [100])) === "ventas menos insumos · −25 % de margen");
-ok("se ve con todo, ventas o insumos", verGanancia([]) && verGanancia(["ventas"]) && verGanancia(["insumos"]) && verGanancia(["compras", "ventas"]));
+ok("margen negativo se redondea", textoGanancia(gananciaBruta(80, [100])) === "ventas menos costos · −25 % de margen");
+ok("se ve con todo, ventas o costos", verGanancia([]) && verGanancia(["ventas"]) && verGanancia(["costos"]) && verGanancia(["compras", "ventas"]));
 ok("no se ve solo con compras, platos o mermas", !verGanancia(["compras"]) && !verGanancia(["platos", "mermas"]));
+
+console.log("Historial: reporte consolidado del período");
+const platosP = consolidarPlatos(dias);
+ok("platos del período: total por receta, más vendido primero", platosP.length === 2 && platosP[0].nombre === "Sanduche" && platosP[0].unidades === 11 && Math.abs(platosP[0].usd - 93.5) < 1e-9);
+ok("el total de platos coincide con los días", platosP.reduce((s, p) => s + p.unidades, 0) === dias.reduce((s, d) => s + d.platos, 0));
+const comprasP = consolidarCompras([...dias, { ...dias[1], fecha: "2026-11-23" }]);
+ok("compras del período: por insumo, con cuántas veces", comprasP.length === 1 && comprasP[0].usd === 20 && comprasP[0].cantidad === 40 && comprasP[0].veces === 2);
+const mermasP = consolidarMermas(dias);
+ok("merma de producción por insumo", mermasP.produccion.length === 1 && mermasP.produccion[0].merma === 450 && mermasP.produccion[0].crudo === 2000);
+ok("merma de receta y pérdidas del período", mermasP.mermasReceta[0].unidades === 1 && mermasP.perdidas[0].cantidad === 200);
+const insP = consolidarInsumos([
+  [{ insumoId: "pollo", usado: 2000, usd: 8 }, { insumoId: "pan", usado: 10, usd: 2 }],
+  [{ insumoId: "pollo", usado: 1000, usd: 4 }],
+  [],
+]);
+ok("costos del período: suma y promedio diario por días con uso", insP[0].insumoId === "pollo" && insP[0].usado === 3000 && insP[0].usd === 12 && insP[0].dias === 2 && insP[0].promedioDiario === 1500);
+ok("el de mayor costo va primero", insP.map((i) => i.insumoId).join() === "pollo,pan");
+ok("sin precio en un día, el costo del período no se inventa", consolidarInsumos([[{ insumoId: "x", usado: 1, usd: 3 }], [{ insumoId: "x", usado: 1, usd: null }]])[0].usd === null);
+
+console.log("Historial: ejes del gráfico");
+ok("tope redondo y marcas 0, medio, tope", ejeY(114.5).tope === 200 && ejeY(114.5).marcas.join() === "0,100,200");
+ok("tope 2,5", ejeY(230).tope === 250 && ejeY(1100).tope === 2000);
+ok("sin datos no rompe", ejeY(0).tope === 1);
+ok("montos compactos", usdCompacto(0) === "$0" && usdCompacto(850) === "$850" && usdCompacto(1200) === "$1.2k" && usdCompacto(12400) === "$12k");
 
 if (fallas) {
   console.error(`\n${fallas} prueba(s) fallaron.`);
