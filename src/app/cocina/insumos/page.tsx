@@ -4,6 +4,7 @@ import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
 import { AvisosInventario } from "./AvisosInventario";
 import { CabeceraPagina } from "../_CabeceraPagina";
+import { chipArea } from "../_areas";
 
 const VISTAS: Vista[] = ["catalogo", "panel", "uso", "alertas", "mermas", "auditoria"];
 
@@ -23,7 +24,7 @@ export default async function InsumosPage({
       : (VISTAS.find((v) => v === vistaPedida) ?? "catalogo");
   return (
     <>
-      <Header subtitle="Inventario" subtitleHref="/cocina/catalogo" />
+      <Header {...chipArea("inventario")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <CabeceraPagina
           area="inventario"
