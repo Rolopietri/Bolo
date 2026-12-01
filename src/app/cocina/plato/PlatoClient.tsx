@@ -23,8 +23,8 @@ import { UNIDADES_COMUNES } from "@/lib/units";
  *
  * Puerta de entrada SIMPLE al recetario que ya existe: usa el mismo motor de
  * costo (`calcularCostoReceta`), la misma rentabilidad (`calcRentabilidad`) y
- * guarda con `createReceta`, así el plato aparece también en Costeo y
- * Rentabilidad. No reemplaza nada — es la vista fácil por encima.
+ * guarda con `createReceta`, así el plato aparece también en Costeo. No
+ * reemplaza nada — es la vista fácil por encima.
  *
  * Dos vistas, como en presupuestos:
  *   • simple   → solo el resultado, sin matemática a la vista.
@@ -334,8 +334,7 @@ export function PlatoClient({ ocultarTitulo = false }: { ocultarTitulo?: boolean
           ¡Plato guardado!
         </h2>
         <p className="mt-2 text-cacao-soft">
-          “{nombre}” quedó en tu recetario. Ya puedes verlo en Costeo y
-          Rentabilidad.
+          “{nombre}” quedó en tu recetario. Ya puedes verlo en Costeo.
         </p>
         <div className="mt-6 flex flex-col gap-2">
           <Link
@@ -775,7 +774,7 @@ export function PlatoClient({ ocultarTitulo = false }: { ocultarTitulo?: boolean
         {guardando ? "Guardando…" : "Guardar plato"}
       </button>
       <p className="text-center text-xs text-cacao-mute">
-        Se guarda en tu recetario · también aparece en Costeo y Rentabilidad
+        Se guarda en tu recetario · también aparece en Costeo
       </p>
     </div>
   );

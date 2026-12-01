@@ -274,7 +274,9 @@ function catalogoCostos(recetas: Receta[], insumos: Insumo[]): CostoCatalogo {
   const porPorcion = new Map<string, number>();
   for (const r of recetas) {
     try {
-      const { porPorcion: n } = calcularCostoReceta(r, insumos, recetas);
+      // Sin la merma de preparación: la semana ya resta las pérdidas, donde
+      // entra la merma de procesamiento; sumarla aquí la contaría dos veces.
+      const { porPorcion: n } = calcularCostoReceta(r, insumos, recetas, { mermaPreparacion: false });
       if (n > 0 && Number.isFinite(n)) porPorcion.set(r.id, n);
     } catch {
       /* receta sin costo usable */

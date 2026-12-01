@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:unidades": "node scripts/check-unidades.mjs",
     "test:pce": "node scripts/check-pce.mjs",
+    "test:costeo": "node --no-warnings --import ./scripts/alias-loader.mjs scripts/check-costeo.mjs",
     "test:modulos": "node scripts/check-modulos.mjs",
     "test:facturas": "node --no-warnings scripts/check-facturas.mjs",
     "test:iva": "node --no-warnings --import ./scripts/alias-loader.mjs scripts/check-iva-compra.mjs",

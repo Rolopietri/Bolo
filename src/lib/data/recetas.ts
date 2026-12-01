@@ -4,9 +4,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type {
   Receta,
   RecetaIngrediente,
-  Insumo,
 } from "@/lib/types";
-import { convertirParaCosto } from "@/lib/units";
 import { normalizarNombreCatalogo } from "@/lib/text";
 
 type RecetaRow = {
@@ -346,124 +344,11 @@ export async function setRecetaCategoria(
 }
 
 // ─── Cálculo de costo (cliente) ──────────────────────────────────
+// La cuenta vive en @/lib/costeo-receta (pura, con pruebas en
+// scripts/check-costeo.mjs). Aquí se re-exporta con los nombres de siempre.
 
-/**
- * Costo por unidad base de una subreceta:
- *   costo total por porción / rendimiento (en su unidad base)
- *   ej: salsa pesto cuesta $5 por porción y rinde 200g → $0.025/g
- *
- * Recursivo: si la subreceta usa otras subrecetas, se calculan también.
- * Protege contra ciclos con un depth limit + set de visitados.
- */
-export function costoPorUnidadSubreceta(
-  subId: string,
-  recetas: Receta[],
-  insumos: Insumo[],
-  visitados: Set<string> = new Set(),
-  depth = 0,
-): number {
-  if (depth > 5) return 0;
-  if (visitados.has(subId)) return 0;
-  const sub = recetas.find((r) => r.id === subId);
-  if (!sub) return 0;
-  // Una subreceta SIN rendimiento (null/0) no se puede costear: el motor SQL la
-  // OMITE en el descuento de stock, así que aquí devolvemos 0 para no divergir
-  // (el costo 0 avisa que falta definir el rendimiento de esa subreceta).
-  if (!sub.rendimiento || sub.rendimiento <= 0) return 0;
-  const rendEfectivo = sub.rendimiento;
-  const nextVisited = new Set(visitados);
-  nextVisited.add(subId);
-  const { total } = calcularCostoRecetaInterno(
-    sub,
-    recetas,
-    insumos,
-    nextVisited,
-    depth + 1,
-  );
-  // costo por unidad = total del batch ÷ rendimiento total
-  return total / rendEfectivo;
-}
-
-function calcularCostoRecetaInterno(
-  receta: Receta,
-  recetas: Receta[],
-  insumos: Insumo[],
-  visitados: Set<string>,
-  depth: number,
-): { total: number; porPorcion: number; lineas: RecetaIngrediente[] } {
-  const insumosMap = new Map(insumos.map((i) => [i.id, i]));
-  let total = 0;
-  const lineas = receta.ingredientes.map((ing) => {
-    // 1) Insumo del catálogo
-    if (ing.insumoId) {
-      const ins = insumosMap.get(ing.insumoId);
-      if (ins && ins.precioBaseUsd !== null) {
-        // Convertimos la cantidad del ingrediente a la unidad base del insumo
-        // antes de multiplicar por el precio/unidadBase. Esto permite que la
-        // receta declare cantidades en kg cuando el insumo está en g, en L
-        // cuando el insumo está en ml, etc. Si las unidades son custom (ej
-        // "taza") o desconocidas, hacemos fallback al comportamiento histórico
-        // (asumir misma unidad).
-        const conv = convertirParaCosto(
-          ing.cantidad,
-          ing.unidad,
-          ins.unidadBase,
-        );
-        const cantidadEnBase = conv?.resultado ?? ing.cantidad;
-        const sub = cantidadEnBase * ins.precioBaseUsd;
-        total += sub;
-        return { ...ing, costoSubtotal: sub };
-      }
-    }
-    // 2) Sub-receta
-    if (ing.subrecetaId) {
-      const costoUnit = costoPorUnidadSubreceta(
-        ing.subrecetaId,
-        recetas,
-        insumos,
-        visitados,
-        depth,
-      );
-      if (costoUnit > 0) {
-        // Conversión equivalente al caso de insumo: si la sub-receta rinde en
-        // ml y la receta padre la pide en L, convertimos antes de multiplicar.
-        const subreceta = recetas.find((r) => r.id === ing.subrecetaId);
-        const unidadRend = subreceta?.rendimientoUnidad ?? ing.unidad;
-        const conv = convertirParaCosto(
-          ing.cantidad,
-          ing.unidad,
-          unidadRend,
-        );
-        const cantidadEnRend = conv?.resultado ?? ing.cantidad;
-        const sub = cantidadEnRend * costoUnit;
-        total += sub;
-        return { ...ing, costoSubtotal: sub };
-      }
-    }
-    // 3) Precio manual (ad-hoc)
-    if (ing.costoManualUsd !== undefined && ing.costoManualUsd > 0) {
-      const sub = ing.cantidad * ing.costoManualUsd;
-      total += sub;
-      return { ...ing, costoSubtotal: sub };
-    }
-    return { ...ing, costoSubtotal: 0 };
-  });
-  const porPorcion = receta.porciones > 0 ? total / receta.porciones : total;
-  return { total, porPorcion, lineas };
-}
-
-export function calcularCostoReceta(
-  receta: Receta,
-  insumos: Insumo[],
-  recetasContexto: Receta[] = [],
-): { total: number; porPorcion: number; lineas: RecetaIngrediente[] } {
-  // recetasContexto debe incluir todas las recetas (incluyendo subrecetas)
-  // para poder resolver referencias. Si no se pasa, las subrecetas tienen costo 0.
-  return calcularCostoRecetaInterno(
-    receta,
-    recetasContexto,
-    insumos,
-    new Set([receta.id]),
-    0,
-  );
-}
+export {
+  costoPorUnidadSubreceta,
+  costearReceta as calcularCostoReceta,
+} from "@/lib/costeo-receta";
+export type { LineaCosteada, OpcionesCosteo } from "@/lib/costeo-receta";
