@@ -110,8 +110,7 @@ export function ReporteClient({
             dias={dias}
             filtro={filtro}
             hoy={hoy}
-            rangoTexto={rangoTexto}
-            insumosPorDia={insumosPorDia}
+              insumosPorDia={insumosPorDia}
             insumosUsd={insumosUsd}
             insumoPorId={insumoPorId}
           />

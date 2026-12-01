@@ -20,7 +20,6 @@ import {
   PERIODOS,
   SECCIONES,
   queryHistorial,
-  textoRango,
   validarRango,
   type Filtro,
   type Periodo,
@@ -56,7 +55,6 @@ export function HistorialClient({
   const [filtro, setFiltro] = useState<Filtro>(filtroInicial);
 
   const rango: Rango = periodo ? { desde: restarDiasISO(hoy, periodo - 1), hasta: hoy } : libre;
-  const rangoTexto = textoRango(rango, periodo);
   const { cargando, error, reintentar, insumoPorId, dias, insumosPorDia, insumosUsd } = useDatosHistorial(
     rango.desde,
     rango.hasta,
@@ -224,7 +222,6 @@ export function HistorialClient({
           dias={dias}
           filtro={filtro}
           hoy={hoy}
-          rangoTexto={rangoTexto}
           insumosPorDia={insumosPorDia}
           insumosUsd={insumosUsd}
           insumoPorId={insumoPorId}

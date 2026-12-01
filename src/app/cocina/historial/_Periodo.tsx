@@ -109,7 +109,6 @@ export function ReporteCompacto({
   fecha,
   filtro,
   hoy,
-  rangoTexto,
   insumosPorDia,
   insumosUsd,
   insumoPorId,
@@ -122,7 +121,6 @@ export function ReporteCompacto({
   fecha?: string;
   filtro: Filtro;
   hoy: string;
-  rangoTexto: string;
   insumosPorDia: Map<string, FilaInsumo[]>;
   insumosUsd: (fecha: string) => number;
   insumoPorId: Map<string, Insumo>;
@@ -152,14 +150,15 @@ export function ReporteCompacto({
   const gris = (t: string) => <span>{t}</span>;
   const vs = (c: Comparacion | undefined, sem: Semantica, otro: string) => {
     const x = corta(c, sem);
-    return x ? <span style={{ color: x.color }}>{x.texto}</span> : gris(otro);
+    if (x) return <span style={{ color: x.color }}>{x.texto}</span>;
+    return otro ? gris(otro) : null;
   };
   const tiles: Tile[] = [];
   if (v("ventas"))
     tiles.push({
       t: "Ventas",
       v: usd0(ventas),
-      s: esDia ? vs(cmp?.ventas, "mas_mejor", platos > 0 ? "sin comparar" : "sin ventas") : gris(`prom. ${usd0(promDe((d) => d.ventasUsd))} al día`),
+      s: esDia ? vs(cmp?.ventas, "mas_mejor", platos > 0 ? "" : "sin ventas") : gris(`prom. ${usd0(promDe((d) => d.ventasUsd))} al día`),
     });
   if (v("costos"))
     tiles.push({
@@ -179,7 +178,7 @@ export function ReporteCompacto({
     tiles.push({
       t: "Platos",
       v: fmtN(platos),
-      s: esDia ? vs(cmp?.platos, "mas_mejor", platos > 0 ? "sin comparar" : "sin platos") : gris(`${recetas} receta${recetas === 1 ? "" : "s"}`),
+      s: esDia ? vs(cmp?.platos, "mas_mejor", platos > 0 ? "" : "sin platos") : gris(`${recetas} receta${recetas === 1 ? "" : "s"}`),
     });
   if (v("mermas"))
     tiles.push({
@@ -257,11 +256,6 @@ export function ReporteCompacto({
         <div className="mt-1">
           <GraficoDia dias={dias} m={m} promedio={promedio} referencia={referencia} hoy={hoy} alto={esDia ? 120 : 150} />
         </div>
-        {promedio == null ? (
-          <p className="mt-1 text-[12px] text-cacao-mute">
-            {dias.length < 2 ? "Con un solo día no hay promedio para comparar." : `Para comparar hacen falta al menos 2 días ${m.queDias} en ${rangoTexto}.`}
-          </p>
-        ) : null}
       </section>
 
       <div className="space-y-3.5 md:grid md:grid-cols-2 md:items-start md:gap-x-8 md:gap-y-4 md:space-y-0 print:grid print:grid-cols-2 print:items-start print:gap-x-5 print:gap-y-3 print:space-y-0">
