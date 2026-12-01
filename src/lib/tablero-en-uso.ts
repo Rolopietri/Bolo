@@ -10,7 +10,9 @@
 // así que ese grupo no aparece y todo queda bajo «En uso» (desde Almacén).
 
 import type { TableroEnUso } from "@/lib/data/jornada-cocina";
-import { categoriaVisible, GRUPOS_CATEGORIA_STOCK, SIN_CATEGORIA_STOCK } from "@/lib/stock-liviano";
+import { categoriaVisible, clasificarStock, GRUPOS_CATEGORIA_STOCK, SIN_CATEGORIA_STOCK } from "@/lib/stock-liviano";
+import type { EstadoStock } from "@/lib/stock-liviano";
+import { cantidadEnBase, dimension } from "@/lib/units";
 
 /** Lo mínimo del insumo que hace falta para clasificar una fila. */
 export type InsumoParaTablero = {
@@ -173,4 +175,324 @@ export function tamanioAro(ancho: number, n: number, maxS: number, minS: number,
   if (unaFila >= minS) return Math.min(maxS, unaFila);
   const cols = Math.max(1, Math.floor((w + gap) / (minS + gap)));
   return Math.min(maxS, Math.max(minS, (w - gap * (cols - 1)) / cols));
+}
+
+// ─── Panel completo: Almacén → Producción → En uso → Ventas ─────────────────
+// Todo con datos reales; lo que no hay se queda vacío (nunca se inventa).
+
+/** Insumo tal como lo trae `listInsumos()`, solo lo que usa el Almacén. */
+export type InsumoParaAlmacen = {
+  id: string;
+  nombre: string;
+  unidadBase: string;
+  categoriaCompra?: string | null;
+  stockTotal: number;
+  stockComprometido?: number | null;
+  stockMinimo?: number | null;
+  activo?: boolean | null;
+};
+
+export type LineaAlmacen = {
+  insumoId: string;
+  nombre: string;
+  unidadBase: string;
+  /** Lo que hay en el almacén (stock_actual). */
+  cantidad: number;
+  estado: EstadoStock;
+};
+
+export type CategoriaAlmacen = {
+  nombre: string;
+  /** Insumos de la categoría. */
+  n: number;
+  /** Agotados o bajo el mínimo. */
+  porPedir: number;
+  /** Del más urgente al menos urgente, luego por nombre. */
+  items: LineaAlmacen[];
+};
+
+const PRIORIDAD_ESTADO: Record<EstadoStock, number> = { agotado: 0, bajo: 1, sin_minimo: 2, ok: 3 };
+
+/** Insumos activos agrupados con la misma clasificación de Inventario. */
+export function armarAlmacen(insumos: InsumoParaAlmacen[]): CategoriaAlmacen[] {
+  const grupos = new Map<string, LineaAlmacen[]>();
+  for (const i of insumos) {
+    if (i.activo === false) continue;
+    const total = pos(i.stockTotal);
+    const libre = Math.max(0, total - pos(i.stockComprometido ?? 0));
+    const linea: LineaAlmacen = {
+      insumoId: i.id,
+      nombre: i.nombre,
+      unidadBase: i.unidadBase,
+      cantidad: total,
+      estado: clasificarStock(libre, i.stockMinimo ?? null),
+    };
+    const cat = categoriaVisible(i.categoriaCompra);
+    const lista = grupos.get(cat);
+    if (lista) lista.push(linea);
+    else grupos.set(cat, [linea]);
+  }
+  const out: CategoriaAlmacen[] = [];
+  for (const [nombre, items] of grupos) {
+    items.sort(
+      (a, b) =>
+        PRIORIDAD_ESTADO[a.estado] - PRIORIDAD_ESTADO[b.estado] || a.nombre.localeCompare(b.nombre, "es"),
+    );
+    out.push({
+      nombre,
+      n: items.length,
+      porPedir: items.filter((x) => x.estado === "agotado" || x.estado === "bajo").length,
+      items,
+    });
+  }
+  return out.sort(
+    (a, b) => (ORDEN.get(a.nombre) ?? 99) - (ORDEN.get(b.nombre) ?? 99) || a.nombre.localeCompare(b.nombre, "es"),
+  );
+}
+
+/** Lote abierto en la mesa de Producción (`procesamientos_abiertos`). */
+export type LoteEnMesa = { insumoId: string; crudo: number };
+
+export type ItemMesa = {
+  insumoId: string;
+  nombre: string;
+  unidadBase: string;
+  /** Crudo que está en la mesa (suma de sus lotes abiertos). */
+  cantidad: number;
+  lotes: number;
+};
+
+/** Lotes abiertos sumados por insumo, ordenados por nombre. */
+export function armarMesa(
+  lotes: LoteEnMesa[],
+  insumos: { id: string; nombre: string; unidadBase: string }[],
+): ItemMesa[] {
+  const porId = new Map(insumos.map((i) => [i.id, i]));
+  const acum = new Map<string, ItemMesa>();
+  for (const l of lotes) {
+    const ins = porId.get(l.insumoId);
+    const crudo = pos(l.crudo);
+    if (!ins || crudo <= EPS) continue;
+    const previo = acum.get(l.insumoId);
+    if (previo) {
+      previo.cantidad += crudo;
+      previo.lotes += 1;
+    } else {
+      acum.set(l.insumoId, { insumoId: ins.id, nombre: ins.nombre, unidadBase: ins.unidadBase, cantidad: crudo, lotes: 1 });
+    }
+  }
+  return [...acum.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+export type ResumenMerma = {
+  /** Procesamientos contados (solo insumos por peso). */
+  n: number;
+  /** En gramos (unidad base de peso). */
+  crudo: number;
+  procesado: number;
+  merma: number;
+  /** % de lo procesado que se perdió; null si aún no se procesó nada. */
+  porc: number | null;
+};
+
+/** Merma de los procesamientos dados. Solo cuenta insumos por peso (g, kg…). */
+export function resumenMerma(
+  procs: { insumoId: string; crudo: number; procesado: number }[],
+  insumos: { id: string; unidadBase: string }[],
+): ResumenMerma {
+  const unidad = new Map(insumos.map((i) => [i.id, i.unidadBase]));
+  let n = 0;
+  let crudo = 0;
+  let procesado = 0;
+  for (const p of procs) {
+    const u = unidad.get(p.insumoId);
+    if (!u || dimension(u) !== "peso") continue;
+    const c = cantidadEnBase(pos(p.crudo), u);
+    if (c <= EPS) continue;
+    n += 1;
+    crudo += c;
+    procesado += Math.min(c, cantidadEnBase(pos(p.procesado), u));
+  }
+  const merma = Math.max(0, crudo - procesado);
+  return { n, crudo, procesado, merma, porc: crudo > EPS ? (merma / crudo) * 100 : null };
+}
+
+export type LineaVenta = { nombre: string; cantidad: number };
+
+/** Ventas del período (sin mermas) sumadas por plato, de más a menos. */
+export function resumenVentas(ventas: { recetaNombre: string; cantidad: number; esMerma?: boolean | null }[]): LineaVenta[] {
+  const acum = new Map<string, number>();
+  for (const v of ventas) {
+    if (v.esMerma) continue;
+    const c = pos(v.cantidad);
+    const nombre = v.recetaNombre.trim();
+    if (c <= EPS || !nombre) continue;
+    acum.set(nombre, (acum.get(nombre) ?? 0) + c);
+  }
+  return [...acum.entries()]
+    .map(([nombre, cantidad]) => ({ nombre, cantidad }))
+    .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+// ─── Texto dentro del aro ───────────────────────────────────────────────────
+// El aro se dibuja en un viewBox de 140. El texto tiene que caber en el círculo
+// interior (sin tocar el trazo), así que se mide, se parte en líneas y se
+// achica hasta que quepa; recortar con «…» es el último recurso.
+
+const CENTRO = 70;
+/** Radio libre para texto: el trazo llega a 49, queda un margen. */
+export const R_TEXTO = 44;
+const PX_MIN = 7;
+
+/** Ancho aproximado (unidades del viewBox) de un texto en negrita; algo de más a propósito. */
+export function anchoTexto(s: string, fs: number): number {
+  let w = 0;
+  for (const ch of s) {
+    if (ch === " ") w += 0.3;
+    else if ("il.,:;!|'’".includes(ch)) w += 0.32;
+    else if ("mwMW".includes(ch)) w += 0.9;
+    else if (/[A-ZÁÉÍÓÚÑÜ]/.test(ch)) w += 0.7;
+    else if (/[0-9]/.test(ch)) w += 0.6;
+    else w += 0.58;
+  }
+  return w * fs;
+}
+
+/** Mitad del ancho del círculo de texto a `dy` del centro. */
+function mitadCuerda(dy: number): number {
+  return Math.sqrt(Math.max(0, R_TEXTO * R_TEXTO - dy * dy));
+}
+
+function cabeEn(texto: string, fs: number, yCentro: number): boolean {
+  const dy = Math.abs(yCentro - CENTRO) + fs * 0.5;
+  return anchoTexto(texto, fs) <= 2 * mitadCuerda(dy);
+}
+
+/** Parte `texto` en `n` líneas que quepan en sus posiciones; null si no se puede. */
+function partirEnLineas(texto: string, n: number, fs: number, ys: number[], partirPalabras: boolean): string[] | null {
+  const palabras = texto.split(/\s+/).filter(Boolean);
+  const lineas: string[] = [];
+  let i = 0;
+  for (let j = 0; j < n && i < palabras.length; j++) {
+    let linea = "";
+    while (i < palabras.length) {
+      const cand = linea ? `${linea} ${palabras[i]}` : palabras[i];
+      if (cabeEn(cand, fs, ys[j])) {
+        linea = cand;
+        i += 1;
+        continue;
+      }
+      if (!linea) {
+        // Palabra sola más ancha que la línea: solo se parte por letras si se permite.
+        if (!partirPalabras) return null;
+        let k = palabras[i].length;
+        while (k > 1 && !cabeEn(palabras[i].slice(0, k), fs, ys[j])) k -= 1;
+        if (j === n - 1 && k < palabras[i].length) return null;
+        linea = palabras[i].slice(0, k);
+        palabras[i] = palabras[i].slice(k);
+        if (!palabras[i]) i += 1;
+      }
+      break;
+    }
+    if (!linea) return null;
+    lineas.push(linea);
+  }
+  return i >= palabras.length ? lineas : null;
+}
+
+export type TextoAro = {
+  /** Líneas del nombre, de arriba abajo (vacío si el aro no lleva nombre). */
+  nombre: string[];
+  fsNombre: number;
+  yNombre: number[];
+  cantidad: string;
+  fsCantidad: number;
+  yCantidad: number;
+  /** El nombre no cupo entero y se recortó con «…». */
+  recortado: boolean;
+};
+
+const INTERLINEA = 1.1;
+
+function posiciones(nLineas: number, fsN: number, fsQ: number): { yN: number[]; yQ: number } {
+  const hN = fsN * INTERLINEA;
+  const hQ = fsQ * INTERLINEA;
+  const gap = nLineas > 0 ? fsN * 0.18 : 0;
+  const alto = nLineas * hN + gap + hQ;
+  const top = CENTRO - alto / 2;
+  const yN: number[] = [];
+  for (let j = 0; j < nLineas; j++) yN.push(top + hN * (j + 0.5));
+  return { yN, yQ: top + nLineas * hN + gap + hQ / 2 };
+}
+
+/** Pone nombre y cantidad dentro del círculo. `size` es el diámetro en píxeles. */
+export function ajustarTextoAro(nombre: string, cantidad: string, size: number, conNombre = true): TextoAro {
+  const fsMin = Math.max(6, (PX_MIN * 140) / Math.max(40, size));
+  const fsMax = conNombre ? 17 : 22;
+  const nom = nombre.trim();
+  const sinNombre = !conNombre || !nom;
+
+  // Cantidad sola (sin nombre): la más grande que quepa.
+  if (sinNombre) {
+    let fs = fsMax;
+    while (fs > 5 && !cabeEn(cantidad, fs, CENTRO)) fs -= 0.5;
+    return { nombre: [], fsNombre: 0, yNombre: [], cantidad, fsCantidad: fs, yCantidad: CENTRO, recortado: false };
+  }
+
+  // Primero se achica la letra antes que partir una palabra a la mitad. La
+  // cantidad también puede ir más chica que el nombre para que todo quepa.
+  for (const partirPalabras of [false, true]) {
+    for (let fsN = fsMax; fsN >= fsMin - 1e-9; fsN -= 0.5) {
+      for (const n of [1, 2]) {
+        for (let fsQ = Math.min(fsN, 16); fsQ >= Math.max(5, fsN * 0.55); fsQ -= 0.5) {
+          const p = posiciones(n, fsN, fsQ);
+          if (!cabeEn(cantidad, fsQ, p.yQ)) continue;
+          const lineas = partirEnLineas(nom, n, fsN, p.yN, partirPalabras);
+          if (!lineas) continue;
+          return { nombre: lineas, fsNombre: fsN, yNombre: p.yN, cantidad, fsCantidad: fsQ, yCantidad: p.yQ, recortado: false };
+        }
+      }
+    }
+  }
+
+  // Último recurso: dos líneas al tamaño mínimo y «…» donde ya no cabe.
+  const fsN = fsMin;
+  let fsQ = Math.min(fsN, 16);
+  const nLineas = 2;
+  let p = posiciones(nLineas, fsN, fsQ);
+  while (fsQ > 5 && !cabeEn(cantidad, fsQ, p.yQ)) {
+    fsQ -= 0.5;
+    p = posiciones(nLineas, fsN, fsQ);
+  }
+  const palabras = nom.split(/\s+/).filter(Boolean);
+  const lineas: string[] = [];
+  let resto = palabras.join(" ");
+  for (let j = 0; j < nLineas && resto; j++) {
+    let k = resto.length;
+    while (k > 0 && !cabeEn(j === nLineas - 1 && k < resto.length ? `${resto.slice(0, k).trimEnd()}…` : resto.slice(0, k), fsN, p.yN[j])) k -= 1;
+    if (k <= 0) break;
+    let corte = resto.slice(0, k);
+    if (k < resto.length) {
+      // Corta en espacio si hay uno razonable en esa línea.
+      const sp = corte.lastIndexOf(" ");
+      if (sp > 0 && j < nLineas - 1) corte = corte.slice(0, sp);
+    }
+    const quedaMas = resto.length > corte.length && resto.slice(corte.length).trim().length > 0;
+    if (j === nLineas - 1 && quedaMas) {
+      lineas.push(`${corte.trimEnd()}…`);
+      resto = "";
+    } else {
+      lineas.push(corte.trimEnd());
+      resto = resto.slice(corte.length).trimStart();
+    }
+  }
+  return {
+    nombre: lineas,
+    fsNombre: fsN,
+    yNombre: p.yN.slice(0, lineas.length),
+    cantidad,
+    fsCantidad: fsQ,
+    yCantidad: p.yQ,
+    recortado: lineas.some((l) => l.endsWith("…")),
+  };
 }

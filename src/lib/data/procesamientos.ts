@@ -102,3 +102,39 @@ export async function mermasRecientesPorInsumo(
   }
   return out;
 }
+
+/** Lote que está ahora en la mesa de Producción (`procesamientos_abiertos`). */
+export type LoteAbierto = {
+  id: string;
+  insumoId: string;
+  crudo: number;
+  responsable?: string;
+  abiertoAt: string;
+};
+
+/** Lotes abiertos en la mesa. Si la tabla aún no existe, devuelve []; cualquier
+ *  otro fallo se lanza, para que una caída no parezca «mesa vacía». */
+export async function listLotesAbiertos(): Promise<LoteAbierto[]> {
+  const sb = createSupabaseBrowserClient();
+  const { data, error } = await sb
+    .from("procesamientos_abiertos")
+    .select("id, insumo_id, crudo, responsable, abierto_at")
+    .order("abierto_at", { ascending: true });
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return [];
+    throw error;
+  }
+  return ((data ?? []) as {
+    id: string;
+    insumo_id: string;
+    crudo: number | string;
+    responsable: string | null;
+    abierto_at: string;
+  }[]).map((r) => ({
+    id: r.id,
+    insumoId: r.insumo_id,
+    crudo: Number(r.crudo),
+    responsable: r.responsable ?? undefined,
+    abiertoAt: r.abierto_at,
+  }));
+}
