@@ -3,10 +3,10 @@
 // Inventario como una sola pantalla: arriba "¿cómo estoy?" (tablero) y abajo
 // "¿qué hago?" (la lista de insumos). Lo de cada insumo vive en su Detalle; las
 // vistas de todos los insumos (uso diario, pérdidas, cambios) se abren desde
-// "Más" y vuelven con "← Volver al inventario". Arriba, dos pestañas: «Todo lo
-// creado» (el inventario de siempre, la predeterminada) y «En uso» (el tablero
-// de lo que está listo en la estación). La vista abierta se refleja en ?vista=
-// para que los enlaces viejos sigan funcionando.
+// "Más" y vuelven con "← Volver al inventario". Arriba, dos pestañas: «Insumos»
+// (el inventario de siempre, la predeterminada) y «Panel» (el tablero de lo que
+// está listo en la estación, ?vista=panel). La vista abierta se refleja en
+// ?vista= para que los enlaces viejos sigan funcionando.
 import { useState } from "react";
 import { InsumosClient } from "./InsumosClient";
 import { MermasClient } from "./MermasClient";
@@ -15,7 +15,7 @@ import { UsoDiarioClient } from "./UsoDiarioClient";
 import { EnUsoClient } from "./EnUsoClient";
 
 /** "alertas" ya no es una vista aparte: abre la lista filtrada en "Para pedir". */
-export type Vista = "catalogo" | "en-uso" | "uso" | "alertas" | "mermas" | "auditoria";
+export type Vista = "catalogo" | "panel" | "uso" | "alertas" | "mermas" | "auditoria";
 type VistaGeneral = "uso" | "mermas" | "auditoria";
 
 const TITULOS: Record<VistaGeneral, string> = {
@@ -34,7 +34,7 @@ export function InsumosTabs({
 }) {
   const [vista, setVista] = useState<Vista>(vistaInicial === "alertas" ? "catalogo" : vistaInicial);
 
-  function ir(v: "catalogo" | "en-uso" | VistaGeneral) {
+  function ir(v: "catalogo" | "panel" | VistaGeneral) {
     setVista(v);
     try {
       const url = new URL(window.location.href);
@@ -70,9 +70,9 @@ export function InsumosTabs({
     );
   }
 
-  const pestanas: { id: "catalogo" | "en-uso"; label: string }[] = [
-    { id: "catalogo", label: "Todo lo creado" },
-    { id: "en-uso", label: "En uso" },
+  const pestanas: { id: "catalogo" | "panel"; label: string }[] = [
+    { id: "catalogo", label: "Insumos" },
+    { id: "panel", label: "Panel" },
   ];
 
   return (
@@ -96,7 +96,7 @@ export function InsumosTabs({
           );
         })}
       </div>
-      {vista === "en-uso" ? (
+      {vista === "panel" ? (
         <EnUsoClient />
       ) : (
         <InsumosClient

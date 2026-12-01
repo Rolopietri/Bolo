@@ -148,7 +148,7 @@ function Segmentado({ valor, onCambio }: { valor: Vista; onCambio: (v: Vista) =>
     { id: "categorias", label: "Por categorías" },
   ];
   return (
-    <div role="group" aria-label="Vista de en uso" className="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-marfil-soft p-0.5 ring-1 ring-marfil">
+    <div role="group" aria-label="Vista del panel" className="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-marfil-soft p-0.5 ring-1 ring-marfil">
       {opciones.map((o) => {
         const activo = valor === o.id;
         return (
