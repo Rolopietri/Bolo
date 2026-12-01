@@ -9,8 +9,11 @@ import {
   textoComparacion,
   textoRango,
   textoSecciones,
+  textoGanancia,
   tonoComparacion,
   validarRango,
+  gananciaBruta,
+  verGanancia,
 } from "../src/lib/historial.ts";
 
 let fallas = 0;
@@ -105,6 +108,21 @@ ok("combinación en orden de flujo", leerSecciones("mermas,compras").join() === 
 ok("recetas era platos", leerSecciones("recetas").join() === "platos");
 ok("lo desconocido se ignora", leerSecciones("x,ventas").join() === "ventas");
 ok("texto de la combinación", textoSecciones(["compras", "mermas"]) === "Compras + Mermas");
+
+console.log("Historial: ganancia bruta");
+const g = gananciaBruta(408.25, [100.37]);
+ok("ventas menos insumos", Math.abs((g.ganancia ?? 0) - 307.88) < 1e-9 && Math.abs((g.margen ?? 0) - 307.88 / 408.25) < 1e-9);
+ok("texto con margen", textoGanancia(g) === "ventas menos insumos · 75 % de margen");
+ok("sin ventas: sin %", textoGanancia(gananciaBruta(0, [10])) === "ventas menos insumos" && gananciaBruta(0, [10]).ganancia === -10);
+ok("sin ventas ni insumos", textoGanancia(gananciaBruta(0, [])) === "sin ventas ni insumos" && gananciaBruta(0, []).ganancia === 0);
+ok("ventas sin insumos: 100 %", textoGanancia(gananciaBruta(50, [])) === "ventas menos insumos · 100 % de margen");
+const falta = gananciaBruta(100, [20, null, 10]);
+ok("si falta un costo no se inventa", falta.ganancia === null && falta.costo === null && falta.sinCosto === 1);
+ok("texto si falta 1", textoGanancia(falta) === "falta el costo de 1 insumo");
+ok("texto si faltan varios", textoGanancia(gananciaBruta(100, [null, null])) === "falta el costo de 2 insumos");
+ok("margen negativo se redondea", textoGanancia(gananciaBruta(80, [100])) === "ventas menos insumos · −25 % de margen");
+ok("se ve con todo, ventas o insumos", verGanancia([]) && verGanancia(["ventas"]) && verGanancia(["insumos"]) && verGanancia(["compras", "ventas"]));
+ok("no se ve solo con compras, platos o mermas", !verGanancia(["compras"]) && !verGanancia(["platos", "mermas"]));
 
 if (fallas) {
   console.error(`\n${fallas} prueba(s) fallaron.`);

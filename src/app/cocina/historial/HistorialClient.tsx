@@ -262,7 +262,7 @@ export function HistorialClient({
               document.getElementById(`dia-${f}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
           />
-          <TotalesPeriodo dias={dias} insumosUsd={insumosUsd} filtro={filtro} />
+          <TotalesPeriodo dias={dias} insumosUsd={insumosUsd} insumosPorDia={insumosPorDia} filtro={filtro} />
 
           <div className="space-y-3">
             {dias.map((d) => {

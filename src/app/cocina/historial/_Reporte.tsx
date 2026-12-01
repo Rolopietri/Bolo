@@ -15,10 +15,15 @@ import { type Insumo } from "@/lib/types";
 import {
   SECCIONES,
   compararDia,
+  gananciaBruta,
   mermaProduccion,
+  textoComparacion,
+  textoGanancia,
+  verGanancia,
   type Comparacion,
   type DiaHistorial,
   type Filtro,
+  type GananciaBruta,
   type Semantica,
   type SeccionHistorial,
 } from "@/lib/historial";
@@ -196,13 +201,23 @@ export function Comparativa({
   );
 }
 
+function tileGanancia(g: GananciaBruta): { t: string; v: string; s: string | null } {
+  return {
+    t: "Ganancia bruta",
+    v: g.ganancia != null ? fmtUsd(g.ganancia) : "—",
+    s: textoGanancia(g),
+  };
+}
+
 export function TotalesPeriodo({
   dias,
   insumosUsd,
+  insumosPorDia,
   filtro,
 }: {
   dias: DiaHistorial[];
   insumosUsd: (f: string) => number;
+  insumosPorDia: Map<string, FilaInsumo[]>;
   filtro: Filtro;
 }) {
   const v = (s: SeccionHistorial) => ver(filtro, s);
@@ -212,11 +227,13 @@ export function TotalesPeriodo({
   const compras = dias.reduce((s, d) => s + d.comprasUsd, 0);
   const merma = mermaProduccion(dias.flatMap((d) => d.produccion));
   const recetasVendidas = new Set(dias.flatMap((d) => d.porPlato.map((p) => p.nombre))).size;
+  const g = gananciaBruta(ventas, dias.flatMap((d) => (insumosPorDia.get(d.fecha) ?? []).map((f) => f.usd)));
   const tiles = [
     v("compras") && { t: "Compras", v: fmtUsd(compras), s: null },
     v("platos") && { t: "Platos vendidos", v: fmtN(platos), s: `${recetasVendidas} receta${recetasVendidas === 1 ? "" : "s"}` },
     v("insumos") && { t: "Insumos usados", v: fmtUsd(usados), s: "costo de lo que salió" },
     v("ventas") && { t: "Ventas", v: fmtUsd(ventas), s: `${fmtN(platos)} platos` },
+    verGanancia(filtro) && tileGanancia(g),
     v("mermas") && {
       t: "Merma de producción",
       v: merma.porc == null ? "—" : `${fmtDec(merma.porc)} %`,
@@ -283,6 +300,11 @@ export function ResumenDia({
       s: dia.platos > 0 ? `${fmtN(dia.platos)} platos` : "sin ventas",
       chip: dia.platos > 0 ? <ChipComparacion c={cmp.ventas} sem="mas_mejor" /> : null,
     });
+  if (verGanancia(filtro)) {
+    const g = gananciaBruta(dia.ventasUsd, filasInsumo.map((f) => f.usd));
+    const t = tileGanancia(g);
+    tiles.push({ id: "ganancia", t: t.t, v: t.v, s: t.s ?? undefined });
+  }
   if (v("mermas")) {
     const hayMerma = m.porc != null || dia.mermasReceta.length > 0 || dia.perdidas.length > 0;
     tiles.push({
@@ -424,22 +446,18 @@ export function ContenidoDia({
                         {f.usd != null ? <span className="text-cacao-mute"> · {fmtUsd(f.usd)}</span> : null}
                       </span>
                     </div>
-                    {/* Cada insumo en su propia escala (g, kg, unid no se mezclan). */}
+                    {/* Cada insumo en su propia escala. El color y la raya bastan; la cifra va en gris. */}
                     <BarraVsPromedio valor={f.usado} c={f.c} sem="neutra" />
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-cacao-mute">
-                      <ChipComparacion c={f.c} sem="neutra" />
-                      {f.c.estado !== "sin_promedio" ? (
-                        <span>promedio {cant(f.c.promedio, f.insumo.unidadBase)} por día</span>
-                      ) : (
-                        <span>hace falta otro día con uso para comparar</span>
-                      )}
-                    </div>
+                    <p className="text-[10px] tabular-nums text-cacao-mute" title={textoComparacion(f.c)}>
+                      {f.c.estado === "sin_promedio"
+                        ? "hace falta otro día para comparar"
+                        : `promedio ${cant(f.c.promedio, f.insumo.unidadBase)}`}
+                    </p>
                   </li>
                 ))}
               </ul>
               <p className="text-[11px] leading-relaxed text-cacao-mute">
-                Raya negra: promedio diario de cada insumo. Azul: normal (±25 %). Ámbar: salió más o menos de
-                lo común; usar más no es bueno ni malo por sí solo, mira si coincide con las ventas.
+                La raya es el promedio. El color indica si se salió de lo habitual (±25 %).
               </p>
             </>
           )}

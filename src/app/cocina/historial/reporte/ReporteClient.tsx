@@ -22,6 +22,7 @@ import { useDatosHistorial } from "../_datos";
 import {
   Comparativa,
   ContenidoDia,
+  ResumenDia,
   TotalesPeriodo,
   comparacionesDelDia,
   fDia,
@@ -123,11 +124,12 @@ export function ReporteClient({
               rangoTexto={rangoTexto}
               insumosUsd={insumosUsd}
             />
-            {fecha ? null : <TotalesPeriodo dias={dias} insumosUsd={insumosUsd} filtro={filtro} />}
+            {fecha ? null : <TotalesPeriodo dias={dias} insumosUsd={insumosUsd} insumosPorDia={insumosPorDia} filtro={filtro} />}
             <div className="space-y-4">
               {diasMostrar.map((d) => {
                 const filasInsumo = insumosPorDia.get(d.fecha) ?? [];
                 const vacio = !d.hayMovimiento && filasInsumo.length === 0;
+                const cmp = cmps.get(d.fecha);
                 return (
                   <section key={d.fecha} className="space-y-2">
                     {fecha ? null : (
@@ -136,6 +138,9 @@ export function ReporteClient({
                         {vacio ? <span className="ml-3 font-sans text-xs text-cacao-mute">sin movimientos</span> : null}
                       </h2>
                     )}
+                    {fecha && cmp ? (
+                      <ResumenDia dia={d} filasInsumo={filasInsumo} cmp={cmp} filtro={filtro} />
+                    ) : null}
                     {vacio && !fecha ? null : (
                       <ContenidoDia
                         dia={d}

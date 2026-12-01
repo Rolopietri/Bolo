@@ -274,3 +274,46 @@ export function mermaProduccion(lotes: LoteDia[]): { crudo: number; merma: numbe
   const merma = lotes.reduce((s, l) => s + Math.max(0, l.crudo - l.procesado), 0);
   return { crudo, merma, porc: crudo > 0 ? (merma / crudo) * 100 : null };
 }
+
+// ─── Ganancia bruta ────────────────────────────────────────────────
+
+/** Ventas del período o del día menos el costo de los insumos que salieron. */
+export type GananciaBruta = {
+  ventas: number;
+  /** null si falta el precio de algún insumo usado: no se rellena con cero. */
+  costo: number | null;
+  ganancia: number | null;
+  /** ganancia / ventas, o null si no hay ventas o no hay ganancia. */
+  margen: number | null;
+  /** Cuántos insumos usados no tienen precio. */
+  sinCosto: number;
+};
+
+export function gananciaBruta(ventasUsd: number, costos: (number | null)[]): GananciaBruta {
+  const sinCosto = costos.filter((c) => c == null).length;
+  const costo = sinCosto > 0 ? null : costos.reduce<number>((s, c) => s + (c ?? 0), 0);
+  const ganancia = costo == null ? null : ventasUsd - costo;
+  const margen = ganancia != null && ventasUsd > 1e-9 ? ganancia / ventasUsd : null;
+  return { ventas: ventasUsd, costo, ganancia, margen, sinCosto };
+}
+
+/** Se ve cuando el filtro incluye Ventas o Insumos, o cuando se ve todo. */
+export function verGanancia(filtro: Filtro): boolean {
+  return filtro.length === 0 || filtro.includes("ventas") || filtro.includes("insumos");
+}
+
+/**
+ * Pie de la cifra: «ventas menos insumos · 75 % de margen», o por qué no hay
+ * número si faltan precios.
+ */
+export function textoGanancia(g: GananciaBruta): string {
+  if (g.sinCosto > 0) {
+    return g.sinCosto === 1 ? "falta el costo de 1 insumo" : `falta el costo de ${g.sinCosto} insumos`;
+  }
+  if (g.ventas <= 1e-9 && (g.costo == null || g.costo <= 1e-9)) return "sin ventas ni insumos";
+  if (g.margen != null) {
+    const p = Math.round(g.margen * 100);
+    return `ventas menos insumos · ${p < 0 ? "−" : ""}${Math.abs(p)} % de margen`;
+  }
+  return "ventas menos insumos";
+}
