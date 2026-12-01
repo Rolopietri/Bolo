@@ -1,7 +1,7 @@
 // Costeo de recetas: cuánto cuesta una porción y a qué precio venderla.
 //
-// Funciones puras (sin base de datos) para que Recetas, Costeo, Rentabilidad,
-// el formulario y las pruebas usen exactamente la misma cuenta.
+// Funciones puras (sin base de datos) para que Recetas, Costeo, el formulario,
+// Administración y las pruebas usen exactamente la misma cuenta.
 //
 //   costo de una línea = cantidad (en la unidad base del insumo) × costo por unidad
 //   costo por porción  = costo total de la receta ÷ porciones

@@ -78,7 +78,6 @@ export const NAVEGACION = [
           "/cocina/plato",
           "/cocina/produccion",
           "/cocina/produccion/telegram",
-          "/cocina/rentabilidad",
         ],
       },
       {

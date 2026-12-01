@@ -1,29 +1,13 @@
-import { Header } from "@/components/Header";
-import Link from "next/link";
-import { RentabilidadClient } from "./RentabilidadClient";
-import { CabeceraPagina } from "@/components/CabeceraPagina";
-import { chipNav } from "@/lib/navegacion.mjs";
+import { redirect } from "next/navigation";
+import { queryRedireccionCosteo } from "@/lib/costeo-lista";
 
-export default function RentabilidadPage() {
-  return (
-    <>
-      <Header {...chipNav("cocina", "recetas")} />
-      <main className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
-        <CabeceraPagina
-          modulo="cocina"
-          titulo="Rentabilidad"
-          descripcion={
-            <>
-              Margen y food cost de cada receta. El precio de venta se fija en{" "}
-              <Link href="/cocina/costeo" className="underline hover:text-cacao">
-                Costeo
-              </Link>
-              .
-            </>
-          }
-        />
-        <RentabilidadClient />
-      </main>
-    </>
-  );
+// Rentabilidad se unió con Costeo: márgenes, colores, parámetros, historial y
+// calculadora de gastos viven ahora en /cocina/costeo. Redirigimos para no
+// romper enlaces viejos, conservando ?receta=, ?fc= y ?estado=.
+export default async function RentabilidadPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(`/cocina/costeo${queryRedireccionCosteo(await searchParams)}`);
 }

@@ -15,7 +15,7 @@ const SUBMODULOS: MenuItem[] = [
     href: "/cocina/costeo",
     label: "Costeo",
     Icon: CalculatorIcon,
-    desc: "Costo de cada receta y su precio de venta, con o sin IVA.",
+    desc: "Costo, precio y ganancia de cada plato.",
   },
   {
     href: "/cocina/plato",

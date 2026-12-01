@@ -15,6 +15,12 @@ import {
 } from "../src/lib/costeo-receta.ts";
 import { convert, convertirParaCosto } from "../src/lib/units.ts";
 import { calcRentabilidad } from "../src/lib/types.ts";
+import {
+  contarEstados,
+  leerEstadoParam,
+  ordenarCosteo,
+  queryRedireccionCosteo,
+} from "../src/lib/costeo-lista.ts";
 
 let fallas = 0;
 function ok(nombre, cond) {
@@ -106,6 +112,27 @@ ok("objetivo fuera de la lista también se puede tocar (28 %)", JSON.stringify(o
 ok("food cost de un precio: 3 / 10 = 30 %", foodCostDePrecio(3, 10) === 30 && foodCostDePrecio(3, null) === null);
 ok("?fc=35 vale; ?fc=0, ?fc=150 y ?fc=abc no", leerFoodCostParam("35") === 35 && leerFoodCostParam("32,5") === 32.5 && leerFoodCostParam("0") === null && leerFoodCostParam("150") === null && leerFoodCostParam("abc") === null);
 ok("enlace a Costeo con la receta y el %", enlaceCambiarCosteo("abc-1", 35) === "/cocina/costeo?receta=abc-1&fc=35");
+
+console.log("Costeo unificado: lista, colores y redirección de Rentabilidad");
+const CFG = { foodCostObjetivoPorc: 30, gastosOperativosPorc: 0, margenVerdeMin: 70, margenAmarilloMin: 60, ivaPorc: 16, recuperaIvaCompras: true };
+const filas = [
+  { receta: { nombre: "Sanduche" }, rent: calcRentabilidad(s.porPorcion, 8.5, CFG) },
+  { receta: { nombre: "Plancha" }, rent: calcRentabilidad(p.porPorcion, 13.75, CFG) },
+  { receta: { nombre: "Arepa" }, rent: calcRentabilidad(1, null, CFG) },
+  { receta: { nombre: "Caro" }, rent: calcRentabilidad(5, 10, CFG) },
+];
+const c = contarEstados(filas.map((f) => f.rent));
+ok("conteos: 1 verde, 1 amarillo, 1 rojo, 1 sin precio", c.verde === 1 && c.amarillo === 1 && c.rojo === 1 && c.sin_precio === 1);
+const nombres = (o) => ordenarCosteo(filas, o).map((f) => f.receta.nombre).join(",");
+ok("por defecto, menor margen primero y sin precio al final", nombres("margen_asc") === "Caro,Sanduche,Plancha,Arepa");
+ok("mayor margen primero", nombres("margen_desc") === "Plancha,Sanduche,Caro,Arepa");
+ok("mayor costo primero", nombres("costo_desc") === "Caro,Plancha,Sanduche,Arepa");
+ok("mayor precio primero, sin precio al final", nombres("precio_desc") === "Plancha,Caro,Sanduche,Arepa");
+ok("A → Z", nombres("nombre") === "Arepa,Caro,Plancha,Sanduche");
+ok("ordenar no cambia la lista original", filas[0].receta.nombre === "Sanduche");
+ok("?estado=rojo y ?estado=sin-precio valen; ?estado=azul no", leerEstadoParam("rojo") === "rojo" && leerEstadoParam("sin-precio") === "sin_precio" && leerEstadoParam("azul") === null && leerEstadoParam(undefined) === null);
+ok("/cocina/rentabilidad conserva receta, fc y estado", queryRedireccionCosteo({ receta: "abc", fc: "35", estado: "rojo", otro: "x" }) === "?receta=abc&fc=35&estado=rojo");
+ok("/cocina/rentabilidad sin parámetros → /cocina/costeo", queryRedireccionCosteo({}) === "");
 
 if (fallas) {
   console.error(`\n${fallas} prueba(s) fallaron.`);
