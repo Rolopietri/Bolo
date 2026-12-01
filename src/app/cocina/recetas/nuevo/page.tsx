@@ -1,20 +1,19 @@
 import { Header } from "@/components/Header";
 import { funcionActiva } from "@/lib/modulos.mjs";
 import { RecetaForm } from "../RecetaForm";
-import { CabeceraPagina } from "../../_CabeceraPagina";
-import { chipArea } from "../../_areas";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
 
 export default function NuevaRecetaPage() {
   return (
     <>
-      <Header {...chipArea("recetas")} />
+      <Header {...chipNav("cocina", "recetas")} />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <CabeceraPagina
-          area="recetas"
+          modulo="cocina"
           titulo="Nueva receta"
           descripcion="Elige ingredientes y cantidades. El costo se calcula solo."
-          atrasHref="/cocina/recetas"
-          atrasLabel="← Recetas"
+          volver={{ href: "/cocina/recetas", label: "Recetas" }}
         />
         <RecetaForm
           planesActivos={funcionActiva("planes", process.env.BOLO_MODULOS)}

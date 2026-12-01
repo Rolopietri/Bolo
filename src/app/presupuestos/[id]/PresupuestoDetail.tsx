@@ -566,13 +566,7 @@ export function PresupuestoDetail({ id }: { id: string }) {
           </p>
         )}
 
-        <div className="mt-6 flex flex-wrap gap-3 justify-between items-center">
-          <Link
-            href="/presupuestos/lista"
-            className="text-xs uppercase tracking-widest text-cacao-soft hover:text-cacao"
-          >
-            ← Volver al historial
-          </Link>
+        <div className="mt-6 flex flex-wrap gap-3 justify-end items-center">
           <div className="flex flex-wrap gap-3">
             <Link
               href={`/presupuestos/${p.id}/editar`}

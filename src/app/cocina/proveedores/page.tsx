@@ -2,16 +2,16 @@ import { Header } from "@/components/Header";
 import { ProveedoresClient } from "./ProveedoresClient";
 import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
-import { CabeceraPagina } from "../_CabeceraPagina";
-import { chipArea } from "../_areas";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
 
 export default function ProveedoresPage() {
   return (
     <>
-      <Header {...chipArea("inventario")} />
+      <Header {...chipNav("cocina", "inventario")} />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <CabeceraPagina
-          area="inventario"
+          modulo="cocina"
           titulo="Proveedores"
           descripcion="Nombre, contacto y cómo les pagas."
         />

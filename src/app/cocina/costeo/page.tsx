@@ -1,15 +1,15 @@
 import { Header } from "@/components/Header";
 import { CosteoClient } from "./CosteoClient";
-import { CabeceraPagina } from "../_CabeceraPagina";
-import { chipArea } from "../_areas";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
 
 export default function CosteoPage() {
   return (
     <>
-      <Header {...chipArea("recetas")} />
+      <Header {...chipNav("cocina", "recetas")} />
       <main className="flex-1 mx-auto w-full max-w-6xl px-5 py-10">
         <CabeceraPagina
-          area="recetas"
+          modulo="cocina"
           titulo="Costeo"
           descripcion="Costo de cada receta y su precio de venta, con o sin IVA."
         />

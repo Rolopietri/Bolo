@@ -5,6 +5,7 @@
 // clave, y todo lo financiero se lee/escribe por /api/admin/* (que exige el
 // token). Menú desplegable con las secciones; se van construyendo por fases.
 
+import { EnlaceVolver } from "@/components/EnlaceVolver";
 import { fmtPorc, fmtDec, textoInputDecimal } from "@/lib/decimal";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { esCategoriaCortesia, esCategoriaInsumos, usdDeCompra, usdDeEgreso } from "@/lib/admin/cuadre";
@@ -70,15 +71,11 @@ function Panel({ inicial }: { inicial: Seccion }) {
   const menu = SECCIONES.filter((s) => s.id !== "cobrar" && s.id !== "solicitudes");
   const actual = SECCIONES.find((s) => s.id === seccion) ?? menu[0];
 
-  function salir() {
-    window.location.href = "/";
-  }
-
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-cinzel text-xl text-cacao">{actual.label}</h1>
-        <button type="button" onClick={salir} className="text-[11px] uppercase tracking-widest text-cacao-soft hover:text-terracotta">Salir</button>
+      <div>
+        <EnlaceVolver href="/" label="Inicio" />
+        <h1 className="mt-2 font-cinzel text-xl text-cacao">{actual.label}</h1>
       </div>
       <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" aria-label="Secciones de administración">
         {menu.map((s) => (

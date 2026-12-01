@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
+import { EnlaceVolver } from "@/components/EnlaceVolver";
+import { chipNav } from "@/lib/navegacion.mjs";
 import { moduloActivo } from "@/lib/modulos.mjs";
 import { WifiAdminClient } from "./WifiAdminClient";
 
@@ -21,8 +23,9 @@ export default async function WifiAdminPage() {
   const base = await baseUrl();
   return (
     <>
-      <Header subtitle="WiFi de invitados" subtitleHref="/admin/wifi" />
+      <Header {...chipNav("wifi")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-8">
+        <EnlaceVolver href="/" label="Inicio" className="mb-4" />
         <WifiAdminClient baseUrl={base} />
       </main>
     </>

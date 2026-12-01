@@ -4,16 +4,16 @@ import { Suspense } from "react";
 import { RecetasList } from "./RecetasList";
 import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
-import { CabeceraPagina } from "../_CabeceraPagina";
-import { chipArea } from "../_areas";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
 
 export default function RecetasPage() {
   return (
     <>
-      <Header {...chipArea("recetas")} />
+      <Header {...chipNav("cocina", "recetas")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <CabeceraPagina
-          area="recetas"
+          modulo="cocina"
           titulo="Recetas"
           descripcion="Ingredientes, pasos y costo. Las puedes imprimir."
           acciones={

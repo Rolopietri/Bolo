@@ -1,4 +1,5 @@
 import { Header } from "@/components/Header";
+import { chipNav } from "@/lib/navegacion.mjs";
 import { EventoDetailClient } from "./EventoDetailClient";
 
 export default async function EventoDetailPage({
@@ -9,7 +10,7 @@ export default async function EventoDetailPage({
   const { id } = await params;
   return (
     <>
-      <Header subtitle="Evento" subtitleHref="/eventos" />
+      <Header {...chipNav("eventos")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-8">
         <EventoDetailClient id={id} />
       </main>
