@@ -1,11 +1,12 @@
 import { Header } from "@/components/Header";
 import { PlatoClient } from "./PlatoClient";
 import { CabeceraPagina } from "../_CabeceraPagina";
+import { chipArea } from "../_areas";
 
 export default function PlatoPage() {
   return (
     <>
-      <Header subtitle="Crear un plato" subtitleHref="/cocina/plato" />
+      <Header {...chipArea("recetas")} />
       <main className="flex-1 mx-auto w-full max-w-2xl px-5 py-8">
         <CabeceraPagina
           area="recetas"

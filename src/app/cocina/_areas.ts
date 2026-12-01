@@ -8,3 +8,9 @@ export const AREAS_COCINA = {
 } as const;
 
 export type IdAreaCocina = keyof typeof AREAS_COCINA;
+
+/** Chip del Header: nombre del área y enlace a su hub. Misma fuente que la miga. */
+export function chipArea(id: IdAreaCocina): { subtitle: string; subtitleHref: string } {
+  const area = AREAS_COCINA[id];
+  return { subtitle: area.titulo, subtitleHref: area.href };
+}

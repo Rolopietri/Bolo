@@ -5,11 +5,12 @@ import { RecetasList } from "./RecetasList";
 import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
 import { CabeceraPagina } from "../_CabeceraPagina";
+import { chipArea } from "../_areas";
 
 export default function RecetasPage() {
   return (
     <>
-      <Header subtitle="Recetas" subtitleHref="/cocina/recetas" />
+      <Header {...chipArea("recetas")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <CabeceraPagina
           area="recetas"

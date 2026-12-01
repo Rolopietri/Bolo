@@ -2,6 +2,7 @@
 // Se corre con `npm run test:modulos`. Falla (exit 1) si algún caso no cuadra.
 
 import { readFileSync } from "node:fs";
+import { revisarChipsArea } from "./check-chip-area.mjs";
 import { MODULOS, MODULOS_POR_DEFECTO, modulosActivos, moduloActivo, funcionActiva } from "../src/lib/modulos.mjs";
 import {
   GRUPOS_HOME,
@@ -248,6 +249,8 @@ ok("el asa usa el icono de agarre", home.includes("<GripIcon"), true);
 ok("Para hoy ya no está en el Home", hoy.includes("Para hoy"), false);
 ok("el Home no pinta las pastillas a mano", home.includes("guia-plato"), false);
 ok("el Home usa el href del grupo como enlace del subtítulo", home.includes("href={grupo.href}"), true);
+
+fallos += revisarChipsArea();
 
 if (fallos) {
   console.error(`\n${fallos} caso(s) fallaron.`);

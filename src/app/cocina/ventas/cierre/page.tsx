@@ -2,6 +2,7 @@ import { Header } from "@/components/Header";
 import Link from "next/link";
 import { CierreCajaPantalla } from "../CierreCajaForm";
 import { CabeceraPagina } from "../../_CabeceraPagina";
+import { chipArea } from "../../_areas";
 
 export default async function CierreCajaPage({
   searchParams,
@@ -12,7 +13,7 @@ export default async function CierreCajaPage({
   const inicial = typeof fecha === "string" ? fecha : null;
   return (
     <>
-      <Header subtitle="Cierre de caja" subtitleHref="/cocina/ventas/cierre" />
+      <Header {...chipArea("operacion")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <CabeceraPagina
           area="operacion"

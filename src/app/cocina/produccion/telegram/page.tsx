@@ -1,13 +1,14 @@
 import { Header } from "@/components/Header";
 import { TelegramClient } from "./TelegramClient";
 import { CabeceraPagina } from "../../_CabeceraPagina";
+import { chipArea } from "../../_areas";
 
 // Ajuste opcional de Producción: conectar el grupo de Telegram del equipo para
 // que los registros que se escriben ahí lleguen solos a Bolo, por aprobar.
 export default function TelegramPage() {
   return (
     <>
-      <Header subtitle="Producción" subtitleHref="/cocina/produccion" />
+      <Header {...chipArea("recetas")} />
       <main className="flex-1 mx-auto w-full max-w-3xl px-5 py-10">
         <CabeceraPagina
           area="recetas"

@@ -3,11 +3,12 @@ import { ProveedoresClient } from "./ProveedoresClient";
 import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
 import { CabeceraPagina } from "../_CabeceraPagina";
+import { chipArea } from "../_areas";
 
 export default function ProveedoresPage() {
   return (
     <>
-      <Header subtitle="Proveedores" subtitleHref="/cocina/proveedores" />
+      <Header {...chipArea("inventario")} />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <CabeceraPagina
           area="inventario"
