@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Header } from "@/components/Header";
 import { InsumosTabs, type Vista } from "./InsumosTabs";
 import { PasoSiguiente } from "../_PasoSiguiente";
@@ -6,7 +7,7 @@ import { AvisosInventario } from "./AvisosInventario";
 import { CabeceraPagina } from "@/components/CabeceraPagina";
 import { chipNav } from "@/lib/navegacion.mjs";
 
-const VISTAS: Vista[] = ["catalogo", "panel", "uso", "alertas", "mermas", "auditoria"];
+const VISTAS: Vista[] = ["catalogo", "panel", "alertas", "mermas", "auditoria"];
 
 export default async function InsumosPage({
   searchParams,
@@ -15,13 +16,17 @@ export default async function InsumosPage({
 }) {
   const { vista, insumo } = await searchParams;
   const insumoInicial = typeof insumo === "string" ? insumo : undefined;
-  // ?insumo= abre su ficha en el catálogo; con ?vista=uso, su uso diario.
+  // «Uso diario» (?vista=uso) ahora es el Historial. Con ?insumo= abre su
+  // ficha, que trae el historial de ese insumo.
+  if (vista === "uso") {
+    redirect(insumoInicial ? `/cocina/insumos?insumo=${encodeURIComponent(insumoInicial)}` : "/cocina/historial");
+  }
+  // ?insumo= abre su ficha en el catálogo.
   // ?vista=en-uso es el nombre viejo de la pestaña Panel.
   const vistaPedida = vista === "en-uso" ? "panel" : vista;
-  const vistaInicial =
-    insumoInicial && vistaPedida !== "uso"
-      ? "catalogo"
-      : (VISTAS.find((v) => v === vistaPedida) ?? "catalogo");
+  const vistaInicial = insumoInicial
+    ? "catalogo"
+    : (VISTAS.find((v) => v === vistaPedida) ?? "catalogo");
   return (
     <>
       <Header {...chipNav("cocina", "inventario")} />

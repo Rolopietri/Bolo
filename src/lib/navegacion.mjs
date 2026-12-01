@@ -63,7 +63,7 @@ export const NAVEGACION = [
         id: "inventario",
         titulo: "Inventario",
         href: "/cocina/catalogo",
-        rutas: ["/cocina/catalogo", "/cocina/insumos", "/cocina/proveedores", "/cocina/menaje"],
+        rutas: ["/cocina/catalogo", "/cocina/insumos", "/cocina/historial", "/cocina/historial/reporte", "/cocina/proveedores", "/cocina/menaje"],
       },
       {
         id: "recetas",
