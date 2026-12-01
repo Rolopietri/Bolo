@@ -1,20 +1,20 @@
 "use client";
 
-// Historial (antes «Uso diario»): un resumen por día. Cada día es una sección
-// plegable con sus cifras clave y un botón «Ver reporte del día», que abre la
-// vista previa del PDF (el reporte gráfico completo, con el dibujo del Panel de
-// cocina) para decidir ahí si se imprime o se guarda.
+// Historial (antes «Uso diario»): UN reporte compacto del período elegido. Arriba
+// las cifras clave (Ventas, Costos, Ganancia bruta, Compras, Platos, Merma), un
+// gráfico por día contra el promedio, listas cortas y, al final, una fila por día
+// que abre el reporte de ese día (vista previa del PDF).
 //
 // Período: 7 / 14 / 30 días o un rango libre «Desde – Hasta». Qué ver: una
 // selección múltiple de partes (sin marcar = todo).
 // La comparativa: cada día contra el promedio de los días con movimiento del
 // período; los colores y el umbral (±25 %) viven en src/lib/historial.ts.
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useJornadaHoy } from "@/components/JornadaProvider";
 import { ErrorCarga } from "@/components/ErrorCarga";
-import { ChevronIcon, DownloadIcon } from "@/components/icons";
+import { DownloadIcon } from "@/components/icons";
 import { restarDiasISO } from "@/lib/stock-liviano";
 import {
   PERIODOS,
@@ -28,18 +28,8 @@ import {
   type SeccionHistorial,
 } from "@/lib/historial";
 import { pillClass } from "@/lib/ui";
-import { fmtUsd } from "@/lib/moneda";
-import { ChipComparacion } from "./_Graficos";
 import { useDatosHistorial } from "./_datos";
-import {
-  Comparativa,
-  ResumenDia,
-  TotalesPeriodo,
-  comparacionesDelDia,
-  fDia,
-  fechaLarga,
-  fmtN,
-} from "./_Reporte";
+import { ReporteCompacto } from "./_Periodo";
 
 export function HistorialClient({
   periodoInicial = 14,
@@ -64,22 +54,13 @@ export function HistorialClient({
   const [hastaTxt, setHastaTxt] = useState(libre.hasta);
   const [errorRango, setErrorRango] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>(filtroInicial);
-  const [abiertos, setAbiertos] = useState<Record<string, boolean> | null>(null);
 
   const rango: Rango = periodo ? { desde: restarDiasISO(hoy, periodo - 1), hasta: hoy } : libre;
   const rangoTexto = textoRango(rango, periodo);
-  const { cargando, error, reintentar, dias, insumosPorDia, insumosUsd } = useDatosHistorial(
+  const { cargando, error, reintentar, insumoPorId, dias, insumosPorDia, insumosUsd } = useDatosHistorial(
     rango.desde,
     rango.hasta,
   );
-  const cmps = useMemo(() => comparacionesDelDia(dias), [dias]);
-
-  // Abiertos por defecto: el último día del rango y el último día con ventas.
-  const abiertosEf = useMemo(() => {
-    if (abiertos) return abiertos;
-    const ultimo = dias.find((d) => d.platos > 0);
-    return { [rango.hasta]: true, ...(ultimo ? { [ultimo.fecha]: true } : {}) } as Record<string, boolean>;
-  }, [abiertos, dias, rango.hasta]);
 
   function cambiarUrl(p: Periodo | null, r: Rango, f: Filtro) {
     try {
@@ -95,7 +76,6 @@ export function HistorialClient({
 
   function elegirPeriodo(p: Periodo) {
     if (p === periodo) return;
-    setAbiertos(null);
     setErrorRango(null);
     setPeriodo(p);
     cambiarUrl(p, rango, filtro);
@@ -108,7 +88,6 @@ export function HistorialClient({
     setDesdeTxt(rango.desde);
     setHastaTxt(rango.hasta);
     setErrorRango(null);
-    setAbiertos(null);
     setPeriodo(null);
     cambiarUrl(null, rango, filtro);
   }
@@ -123,7 +102,6 @@ export function HistorialClient({
     if (err) return; // mientras no sea válido se queda el último rango bueno
     const r = { desde: d, hasta: h };
     setLibre(r);
-    setAbiertos(null);
     cambiarUrl(null, r, filtro);
   }
 
@@ -138,7 +116,6 @@ export function HistorialClient({
     cambiarUrl(periodo, rango, []);
   }
 
-  const toggle = (f: string) => setAbiertos({ ...abiertosEf, [f]: !abiertosEf[f] });
   const hrefReporte = (fecha?: string) => `/cocina/historial/reporte${queryHistorial({ periodo, rango, filtro, fecha })}`;
 
   if (error) {
@@ -147,11 +124,6 @@ export function HistorialClient({
 
   return (
     <div className="space-y-6">
-      <p className="text-[12px] leading-relaxed text-cacao-mute">
-        El resumen de cada día: lo que se compró, los platos que salieron, lo que se usó de cada insumo, lo
-        que se vendió y lo que se perdió. Toca un día para ver sus cifras clave.
-      </p>
-
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Período" className="flex flex-wrap gap-1">
@@ -240,87 +212,24 @@ export function HistorialClient({
               </button>
             ) : null}
           </div>
-          <p className="mt-1 text-[11px] text-cacao-mute">
-            Marca una o varias partes para verlas juntas; sin marcar se ve todo.
-          </p>
         </div>
       </div>
 
       {cargando ? (
         <p className="py-10 text-center text-cacao-soft">Cargando…</p>
       ) : (
-        <>
-          <Comparativa
-            dias={dias}
-            filtro={filtro}
-            hoy={hoy}
-            referencia={rango.hasta}
-            rangoTexto={rangoTexto}
-            insumosUsd={insumosUsd}
-            onElegir={(f) => {
-              setAbiertos({ ...abiertosEf, [f]: true });
-              document.getElementById(`dia-${f}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}
-          />
-          <TotalesPeriodo dias={dias} insumosUsd={insumosUsd} insumosPorDia={insumosPorDia} filtro={filtro} />
-
-          <div className="space-y-3">
-            {dias.map((d) => {
-              const filasInsumo = insumosPorDia.get(d.fecha) ?? [];
-              if (!d.hayMovimiento && filasInsumo.length === 0) {
-                return (
-                  <div
-                    key={d.fecha}
-                    id={`dia-${d.fecha}`}
-                    className="flex items-baseline justify-between gap-3 border-b border-marfil px-1 pb-2 text-sm"
-                  >
-                    <span className="font-cinzel text-cacao-soft first-letter:uppercase">{fDia(d.fecha, hoy)}</span>
-                    <span className="text-xs text-cacao-mute">sin movimientos</span>
-                  </div>
-                );
-              }
-              const abierto = !!abiertosEf[d.fecha];
-              const cmp = cmps.get(d.fecha)!;
-              return (
-                <section key={d.fecha} id={`dia-${d.fecha}`} className="scroll-mt-20 rounded-2xl ring-1 ring-marfil">
-                  <button
-                    type="button"
-                    onClick={() => toggle(d.fecha)}
-                    aria-expanded={abierto}
-                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left"
-                  >
-                    <ChevronIcon className={`size-4 shrink-0 text-cacao-mute transition-transform ${abierto ? "rotate-90" : ""}`} />
-                    <span className="font-cinzel text-lg text-cacao first-letter:uppercase">{fDia(d.fecha, hoy)}</span>
-                    {d.fecha === hoy || d.fecha === restarDiasISO(hoy, 1) ? (
-                      <span className="text-xs text-cacao-mute">{fechaLarga(d.fecha)}</span>
-                    ) : null}
-                    <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-cacao-soft">
-                      {d.platos > 0 ? (
-                        <span className="tabular-nums">
-                          {fmtUsd(d.ventasUsd)} · {fmtN(d.platos)} platos
-                        </span>
-                      ) : (
-                        <span>sin ventas</span>
-                      )}
-                      {d.platos > 0 ? <ChipComparacion c={cmp.ventas} sem="mas_mejor" /> : null}
-                    </span>
-                  </button>
-                  {abierto ? (
-                    <div className="space-y-3 border-t border-marfil px-3 py-3">
-                      <ResumenDia dia={d} filasInsumo={filasInsumo} cmp={cmp} filtro={filtro} />
-                      <Link
-                        href={hrefReporte(d.fecha)}
-                        className="inline-flex items-center rounded-full px-4 py-1.5 text-xs font-semibold text-terracotta-deep ring-1 ring-terracotta hover:bg-naranja-soft/40"
-                      >
-                        Ver reporte del día
-                      </Link>
-                    </div>
-                  ) : null}
-                </section>
-              );
-            })}
-          </div>
-        </>
+        <ReporteCompacto
+          modo={rango.desde === rango.hasta ? "dia" : "periodo"}
+          fecha={rango.hasta}
+          dias={dias}
+          filtro={filtro}
+          hoy={hoy}
+          rangoTexto={rangoTexto}
+          insumosPorDia={insumosPorDia}
+          insumosUsd={insumosUsd}
+          insumoPorId={insumoPorId}
+          hrefDia={hrefReporte}
+        />
       )}
     </div>
   );

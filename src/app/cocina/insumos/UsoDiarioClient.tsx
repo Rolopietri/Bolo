@@ -39,7 +39,7 @@ import { pillClass } from "@/lib/ui";
 import { extractError } from "@/lib/data/error";
 import { ErrorCarga } from "@/components/ErrorCarga";
 import { ChevronIcon } from "@/components/icons";
-import { BarrasPeriodo } from "../historial/_Graficos";
+import { BarrasPeriodo, LeyendaGrafico, leyendaBarras } from "../historial/_Graficos";
 
 const PERIODOS = [7, 14, 30] as const;
 type Periodo = (typeof PERIODOS)[number];
@@ -445,11 +445,13 @@ function VistaInsumo({
           etiqueta={(iso) => String(Number(iso.slice(8, 10)))}
           formato={(n) => fmtCant(n, u)}
         />
-        <p className="mt-1 text-[11px] leading-relaxed text-cacao-mute">
-          {h.diasConUso >= 2
-            ? `Cada barra es lo que salió ese día. La línea punteada es el promedio de los ${h.diasConUso} días con uso. Azul: normal (±25 %); ámbar: más o menos de lo común.`
-            : "Cada barra es lo que salió ese día. Con un segundo día de uso aparece la línea del promedio para comparar."}
-        </p>
+        <LeyendaGrafico
+          items={[
+            ...leyendaBarras("neutra"),
+            { tipo: "dia" as const, texto: "Hoy" },
+            ...(h.diasConUso >= 2 ? [{ tipo: "punteada" as const, texto: `Promedio ${fmtCant(h.promedioDiario, u)}` }] : []),
+          ]}
+        />
       </div>
     </div>
   );

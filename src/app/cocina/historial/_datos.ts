@@ -148,7 +148,7 @@ export function useDatosHistorial(desde: string, hasta: string, activo = true): 
     });
   }, [datos, desde, hasta]);
 
-  /** Insumos usados por día, cada uno comparado con su propio promedio. */
+  /** Costos: insumos usados por día, cada uno comparado con su propio promedio. */
   const insumosPorDia = useMemo(() => {
     const out = new Map<string, FilaInsumo[]>();
     if (!datos) return out;
