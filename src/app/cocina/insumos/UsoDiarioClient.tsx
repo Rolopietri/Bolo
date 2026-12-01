@@ -441,12 +441,13 @@ function VistaInsumo({
           dias={h.dias.map((d) => ({ fecha: d.fecha, valor: usoTotalDia(d) }))}
           promedio={h.diasConUso >= 2 ? h.promedioDiario : null}
           marcado={hoy}
+          sem="neutra"
           etiqueta={(iso) => String(Number(iso.slice(8, 10)))}
           formato={(n) => fmtCant(n, u)}
         />
         <p className="mt-1 text-[11px] leading-relaxed text-cacao-mute">
           {h.diasConUso >= 2
-            ? `Cada barra es lo que salió ese día. La línea punteada es el promedio de los ${h.diasConUso} días con uso; en rojo, los días que lo pasaron por más de 25 %.`
+            ? `Cada barra es lo que salió ese día. La línea punteada es el promedio de los ${h.diasConUso} días con uso. Azul: normal (±25 %); ámbar: más o menos de lo común.`
             : "Cada barra es lo que salió ese día. Con un segundo día de uso aparece la línea del promedio para comparar."}
         </p>
       </div>

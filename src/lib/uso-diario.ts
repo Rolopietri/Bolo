@@ -57,8 +57,8 @@ export function usoTotalDia(d: UsoDia): number {
 export function fechasDelPeriodo(desde: string, hasta: string): string[] {
   const out: string[] = [];
   let f = hasta;
-  // Tope de seguridad: un año.
-  for (let i = 0; i < 366 && f >= desde; i++) {
+  // Tope de seguridad: 3 años (el rango libre del Historial).
+  for (let i = 0; i < 1100 && f >= desde; i++) {
     out.push(f);
     f = restarDiasISO(f, 1);
   }

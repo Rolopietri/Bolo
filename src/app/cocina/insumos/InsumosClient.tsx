@@ -1330,7 +1330,7 @@ export function InsumosClient({
               >
                 {[
                   { label: "Importar insumos (Excel)", accion: () => setImportando(true) },
-                  { label: "Uso diario de todos", accion: () => onVerGeneral?.("uso") },
+                  { label: "Historial", accion: () => onVerGeneral?.("uso") },
                   { label: "Pérdidas de todos", accion: () => onVerGeneral?.("mermas") },
                   { label: "Cambios de stock", accion: () => onVerGeneral?.("auditoria") },
                   ...(inactivos.length > 0

@@ -5,28 +5,52 @@
 // vean igual en pantalla y al imprimir.
 
 import { useEffect, useRef, useState } from "react";
-import type { Comparacion } from "@/lib/historial";
-import { textoComparacion } from "@/lib/historial";
-import { NARANJA, TURQUESA, VERDE_OSCURO } from "../insumos/AroPanel";
+import {
+  UMBRAL_COMPARACION,
+  textoComparacion,
+  tonoComparacion,
+  type Comparacion,
+  type Semantica,
+  type Tono,
+} from "@/lib/historial";
+import { TURQUESA } from "../insumos/AroPanel";
 
 export const ROJO = "#D64534";
-const GRIS_BAJO = "#7C8A99";
+const VERDE = "#2F9E6A";
+const AZUL = "#5B8DB8";
+const AMBAR = "#E0A526";
+const SIN_DATO = "#C9C3B5";
 const PISTA = "#EFECE4";
 
-export function colorEstado(c: Comparacion): string {
-  if (c.estado === "alto") return ROJO;
-  if (c.estado === "bajo") return GRIS_BAJO;
-  return TURQUESA;
+/**
+ * Colores de la comparativa contra el promedio (umbral ±25 %):
+ *  azul = normal · verde = bueno · rojo = malo · ámbar = atención (desvío sin
+ *  «bueno» ni «malo», p. ej. usar más o menos insumo). Qué es bueno o malo lo
+ *  decide `Semantica` (ver src/lib/historial.ts).
+ */
+export const TONOS: Record<Tono, { barra: string; texto: string; fondo: string }> = {
+  normal: { barra: AZUL, texto: "#3E6A99", fondo: "#E8EFF7" },
+  bueno: { barra: VERDE, texto: "#1F7A4D", fondo: "#E4F3EA" },
+  malo: { barra: ROJO, texto: "#C23B2B", fondo: "#F9EBE7" },
+  atencion: { barra: AMBAR, texto: "#8A5A00", fondo: "#FCF1D6" },
+  ninguno: { barra: AZUL, texto: "#8A8478", fondo: "#F1EEE7" },
+};
+
+/** Tono de un valor frente al promedio, sin armar una Comparacion. */
+export function tonoDeValor(valor: number, promedio: number | null, sem: Semantica): Tono {
+  if (promedio == null || !(promedio > 0) || !(valor > 0)) return "ninguno";
+  const v = valor / promedio - 1;
+  const estado = v >= UMBRAL_COMPARACION ? "alto" : v <= -UMBRAL_COMPARACION ? "bajo" : "normal";
+  return tonoComparacion({ estado, variacion: v, promedio, dias: 2 }, sem);
 }
 
 /** Pastilla «+33 % vs promedio». */
-export function ChipComparacion({ c }: { c: Comparacion }) {
-  const color = c.estado === "alto" ? ROJO : c.estado === "bajo" ? GRIS_BAJO : c.estado === "normal" ? VERDE_OSCURO : "#9A9A95";
-  const fondo = c.estado === "alto" ? "#F9EBE7" : c.estado === "normal" ? "#E4F3EA" : "#F1EEE7";
+export function ChipComparacion({ c, sem }: { c: Comparacion; sem: Semantica }) {
+  const t = TONOS[tonoComparacion(c, sem)];
   return (
     <span
       className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-px text-[10px] font-bold"
-      style={{ color, background: fondo }}
+      style={{ color: t.texto, background: t.fondo }}
     >
       {textoComparacion(c)}
     </span>
@@ -35,12 +59,14 @@ export function ChipComparacion({ c }: { c: Comparacion }) {
 
 /**
  * Barras verticales, una por día (del más viejo al más nuevo), con la línea
- * punteada del promedio. El día marcado va en naranja.
+ * punteada del promedio. Cada barra lleva el color de su comparación con el
+ * promedio; el día marcado lleva un borde negro y su número en negrita.
  */
 export function BarrasPeriodo({
   dias,
   promedio,
   marcado,
+  sem,
   etiqueta,
   formato,
   onElegir,
@@ -48,6 +74,7 @@ export function BarrasPeriodo({
   dias: { fecha: string; valor: number }[];
   promedio: number | null;
   marcado?: string | null;
+  sem: Semantica;
   etiqueta: (fecha: string) => string;
   formato: (n: number) => string;
   onElegir?: (fecha: string) => void;
@@ -81,7 +108,6 @@ export function BarrasPeriodo({
         const h = d.valor > 0 ? Math.max(2, (d.valor / max) * (base - 8)) : 0;
         const x = i * paso + (paso - ancho) / 2;
         const es = d.fecha === marcado;
-        const encima = promedio != null && promedio > 0 && d.valor > promedio * 1.25;
         return (
           <g
             key={d.fecha}
@@ -91,12 +117,21 @@ export function BarrasPeriodo({
             <title>{`${etiqueta(d.fecha)}: ${formato(d.valor)}`}</title>
             <rect x={i * paso} y={0} width={paso} height={H} fill="transparent" />
             {h > 0 ? (
-              <rect x={x} y={base - h} width={ancho} height={h} rx={Math.min(4, ancho / 2)} fill={es ? NARANJA : encima ? ROJO : TURQUESA} />
+              <rect
+                x={x}
+                y={base - h}
+                width={ancho}
+                height={h}
+                rx={Math.min(4, ancho / 2)}
+                fill={TONOS[tonoDeValor(d.valor, promedio, sem)].barra}
+                stroke={es ? "#1D1D1B" : "none"}
+                strokeWidth={es ? 2 : 0}
+              />
             ) : (
-              <circle cx={x + ancho / 2} cy={base - 2} r={1.6} fill="#C9C3B5" />
+              <circle cx={x + ancho / 2} cy={base - 2} r={1.6} fill={SIN_DATO} />
             )}
             {i % cadaCuanto === 0 || es ? (
-              <text x={i * paso + paso / 2} y={H - 3} textAnchor="middle" fontSize={10} fill={es ? "#D4481A" : "#8A8478"} fontWeight={es ? 700 : 400}>
+              <text x={i * paso + paso / 2} y={H - 3} textAnchor="middle" fontSize={10} fill={es ? "#1D1D1B" : "#8A8478"} fontWeight={es ? 800 : 400}>
                 {etiqueta(d.fecha)}
               </text>
             ) : null}
@@ -120,13 +155,13 @@ export function BarrasPeriodo({
  * Lo de un día contra su promedio: la barra es el día y la raya negra el
  * promedio. Sin promedio (menos de 2 días con dato) va solo la barra.
  */
-export function BarraVsPromedio({ valor, c, max }: { valor: number; c: Comparacion; max?: number }) {
+export function BarraVsPromedio({ valor, c, sem, max }: { valor: number; c: Comparacion; sem: Semantica; max?: number }) {
   const tope = Math.max(1e-9, max ?? 0, valor, c.estado === "sin_promedio" ? 0 : c.promedio) * 1.15;
   const ancho = Math.min(100, (valor / tope) * 100);
   const marca = c.estado === "sin_promedio" || !(c.promedio > 0) ? null : Math.min(100, (c.promedio / tope) * 100);
   return (
     <div className="relative h-2.5 w-full rounded-full" style={{ background: PISTA }} aria-hidden="true">
-      <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${ancho}%`, background: colorEstado(c) }} />
+      <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${ancho}%`, background: TONOS[tonoComparacion(c, sem)].barra }} />
       {marca != null ? (
         <div className="absolute -top-1 -bottom-1 w-[2px] rounded bg-[#1D1D1B]" style={{ left: `calc(${marca}% - 1px)` }} />
       ) : null}

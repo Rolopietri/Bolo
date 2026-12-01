@@ -15,7 +15,7 @@ const SUBMODULOS: MenuItem[] = [
     href: "/cocina/historial",
     label: "Historial",
     Icon: ChartIcon,
-    desc: "Cada día: compras, recetas, insumos, ventas y mermas, comparado con el promedio. Se descarga en PDF.",
+    desc: "Cada día: compras, platos, insumos, ventas y mermas, comparado con el promedio. Con vista previa para imprimir o guardar en PDF.",
   },
   {
     href: "/cocina/proveedores",
