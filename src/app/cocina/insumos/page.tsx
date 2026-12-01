@@ -4,6 +4,7 @@ import { InsumosTabs, type Vista } from "./InsumosTabs";
 import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
 import { AvisosInventario } from "./AvisosInventario";
+import { SustitutosSugeridos } from "./SustitutosSugeridos";
 import { CabeceraPagina } from "@/components/CabeceraPagina";
 import { chipNav } from "@/lib/navegacion.mjs";
 
@@ -38,6 +39,7 @@ export default async function InsumosPage({
         />
         <PasosCocina actual={2} className="mb-8" />
         <AvisosInventario />
+        <SustitutosSugeridos />
         <InsumosTabs vistaInicial={vistaInicial} insumoInicial={insumoInicial} />
         <PasoSiguiente
           paso={2}

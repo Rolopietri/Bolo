@@ -50,6 +50,7 @@ import { PerdidaInsumoDialog } from "../_PerdidaInsumoDialog";
 import { ProcesarInsumoDialog } from "../_ProcesarInsumoDialog";
 import { DetalleInsumo } from "./DetalleInsumo";
 import { EliminarInsumoDialog } from "./EliminarInsumoDialog";
+import { buscarParecidos, claveNombre, detalleInsumo as detalleParecido } from "@/lib/insumo-repetidos";
 import { AyudaEtiqueta } from "@/components/AyudaEtiqueta";
 import { sugerirCategoria } from "@/lib/sugerir-categoria";
 import { mermasRecientesPorInsumo } from "@/lib/data/procesamientos";
@@ -264,6 +265,8 @@ export function InsumosClient({
   // Alta de proveedor en línea desde el desplegable "Proveedor" del form.
   const [creandoProveedor, setCreandoProveedor] = useState(false);
   const [eliminarSel, setEliminarSel] = useState<Insumo | null>(null);
+  // Aviso de repetidos: clave del nombre que ya se aceptó como «otro insumo».
+  const [repetidoOk, setRepetidoOk] = useState<string | null>(null);
   const [pendienteDesactivar, setPendienteDesactivar] = useState<string | null>(
     null,
   );
@@ -421,6 +424,7 @@ export function InsumosClient({
     setCreandoProveedor(false);
     setEditingId(null);
     setAdding(false);
+    setRepetidoOk(null);
   }
 
   // Envía una imagen (ya en base64) al reconocedor y autocompleta el formulario.
@@ -558,9 +562,21 @@ export function InsumosClient({
     });
   }
 
+  // ¿Ya existe? Al crear, o al renombrar (solo si cambió el nombre).
+  const parecidos = useMemo(() => {
+    const originalEdit = editingId ? items.find((x) => x.id === editingId) : undefined;
+    if (!adding || (originalEdit && claveNombre(originalEdit.nombre) === claveNombre(form.nombre))) return [];
+    return buscarParecidos(form.nombre, items, { excluirId: editingId, max: 2 });
+  }, [adding, editingId, form.nombre, items]);
+  const repetidoPendiente = parecidos.length > 0 && repetidoOk !== claveNombre(form.nombre);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.nombre.trim()) return;
+    if (repetidoPendiente) {
+      setError("Ya existe un insumo con ese nombre: mira el aviso debajo del nombre.");
+      return;
+    }
     if (creandoProveedor) {
       setError("Guarda o cancela el proveedor nuevo antes de guardar el insumo.");
       return;
@@ -810,6 +826,10 @@ export function InsumosClient({
         setErrorPaso("Escribe el nombre del insumo.");
         return;
       }
+      if (repetidoPendiente) {
+        setErrorPaso("Ya existe uno parecido: dinos si es el mismo.");
+        return;
+      }
       setPaso(2);
       return;
     }
@@ -950,6 +970,40 @@ export function InsumosClient({
       className="w-full rounded-lg ring-1 ring-marfil px-3 py-2"
     />
   );
+  const avisoRepetido = repetidoPendiente ? (
+    <div role="status" className="rounded-xl bg-amber-50 px-3 py-2.5 ring-1 ring-amber-200">
+      {parecidos.map(({ insumo: x, motivo }) => (
+        <p key={x.id} className="text-sm text-cacao">
+          {motivo === "igual" ? "Ya existe" : "Hay uno parecido:"} <b>{x.nombre}</b>
+          {detalleParecido(x, proveedores) && (
+            <span className="text-cacao-soft"> ({detalleParecido(x, proveedores)})</span>
+          )}
+          . ¿Es el mismo?
+        </p>
+      ))}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            const x = parecidos[0].insumo;
+            resetForm();
+            if (x.activo) setDetalleInsumo(x);
+            else setShowInactivos(true);
+          }}
+          className="min-h-9 rounded-lg bg-cacao px-3 text-xs font-medium text-white hover:bg-terracotta"
+        >
+          Sí, ir a {parecidos[0].insumo.nombre}
+        </button>
+        <button
+          type="button"
+          onClick={() => setRepetidoOk(claveNombre(form.nombre))}
+          className="min-h-9 rounded-lg bg-white px-3 text-xs text-cacao-soft ring-1 ring-marfil hover:bg-marfil-soft"
+        >
+          {editingId ? "Es otro, guardar igual" : "Es otro, crear igual"}
+        </button>
+      </div>
+    </div>
+  ) : null;
   const campoCategoria = (
     <label className="text-sm text-cacao">
       Categoría
@@ -1448,6 +1502,7 @@ export function InsumosClient({
             Editar insumo
           </h2>
           {campoNombre}
+          {avisoRepetido}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {campoCategoria}
             {campoProveedor}
@@ -1527,6 +1582,7 @@ export function InsumosClient({
               <h3 className="font-cinzel text-xl text-cacao">¿Qué es?</h3>
               {bloqueFoto}
               {campoNombre}
+              {avisoRepetido}
               {campoCategoria}
               {categoriaSugerida && !categoriaTocada && form.categoria === categoriaSugerida && (
                 <p className="-mt-1 text-[11px] text-cacao-mute">Sugerida por el nombre. Puedes cambiarla.</p>

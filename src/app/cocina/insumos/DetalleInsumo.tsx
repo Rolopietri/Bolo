@@ -11,6 +11,7 @@ import { displayCantidad } from "@/lib/units";
 import { UsoDiarioClient } from "./UsoDiarioClient";
 import { ProcesamientosClient } from "./ProcesamientosClient";
 import { EnUsoMovimientos } from "./EnUsoMovimientos";
+import { SustitutosSugeridos } from "./SustitutosSugeridos";
 
 export function DetalleInsumo({
   insumo,
@@ -98,6 +99,9 @@ export function DetalleInsumo({
               ) : null}
             </p>
           )}
+
+          {/* Si se acabó o no alcanza: sugerencia de reemplazo, opcional. */}
+          <SustitutosSugeridos soloInsumoId={insumo.id} />
 
           {/* Resumen de uso (sin dinero en la ficha). */}
           <section>

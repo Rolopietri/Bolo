@@ -11,6 +11,8 @@
     "test:pce": "node scripts/check-pce.mjs",
     "test:costeo": "node --no-warnings --import ./scripts/alias-loader.mjs scripts/check-costeo.mjs",
     "test:eliminar": "node --no-warnings scripts/check-insumo-eliminar.mjs",
+    "test:repetidos": "node --no-warnings scripts/check-repetidos.mjs",
+    "test:sustitutos": "node --no-warnings --import ./scripts/alias-loader.mjs scripts/check-sustitutos.mjs",
     "test:modulos": "node scripts/check-modulos.mjs",
     "test:facturas": "node --no-warnings scripts/check-facturas.mjs",
     "test:iva": "node --no-warnings --import ./scripts/alias-loader.mjs scripts/check-iva-compra.mjs",

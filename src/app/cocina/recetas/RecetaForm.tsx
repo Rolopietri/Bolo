@@ -22,7 +22,9 @@ import {
   listRecetas,
   costoPorUnidadSubreceta,
 } from "@/lib/data/recetas";
-import { listInsumos } from "@/lib/data/cocina";
+import { listInsumos, listProveedores } from "@/lib/data/cocina";
+import { detalleInsumo } from "@/lib/insumo-repetidos";
+import { sinStock } from "@/lib/sustitutos";
 import { costoUnitarioInsumo, mermaDeCosto } from "@/lib/costeo-receta";
 import { getCocinaConfig } from "@/lib/data/cocinaConfig";
 import { listCategoriasProducto, createCategoriaProducto, type CategoriaProducto } from "@/lib/data/categorias";
@@ -91,6 +93,8 @@ export function RecetaForm({
 }) {
   const router = useRouter();
   const [insumos, setInsumos] = useState<Insumo[]>([]);
+  // Para distinguir insumos parecidos en el selector: proveedor y presentación.
+  const [proveedores, setProveedores] = useState<{ id: string; nombre: string }[]>([]);
   const [recetasContexto, setRecetasContexto] = useState<Receta[]>([]);
   // Categorías definidas por el usuario (gestionadas en Administración). Se
   // comparten entre módulos; aquí alimentan el desplegable de categoría.
@@ -157,14 +161,16 @@ export function RecetaForm({
     let cancelled = false;
     (async () => {
       try {
-        const [ins, recs, cfg, cats] = await Promise.all([
+        const [ins, recs, cfg, cats, provs] = await Promise.all([
           listInsumos(),
           listRecetas(),
           getCocinaConfig(),
           listCategoriasProducto().catch(() => [] as CategoriaProducto[]),
+          listProveedores().catch(() => [] as { id: string; nombre: string }[]),
         ]);
         if (!cancelled) {
           setInsumos(ins);
+          setProveedores(provs);
           setRecetasContexto(recs);
           setIvaPorc(cfg.ivaPorc);
           setCategoriasUser(cats);
@@ -1019,7 +1025,15 @@ export function RecetaForm({
                         onClick={() => addLineFromInsumo(ins)}
                         className="w-full text-left px-3 py-2 hover:bg-marfil-soft transition-colors flex items-baseline justify-between gap-3"
                       >
-                        <span className="text-sm text-cacao">{ins.nombre}</span>
+                        <span className="min-w-0 text-sm text-cacao">
+                          {ins.nombre}
+                          {detalleInsumo(ins, proveedores) && (
+                            <span className="block truncate text-[11px] text-cacao-mute">
+                              {detalleInsumo(ins, proveedores)}
+                              {sinStock(ins) && <span className="text-terracotta"> · agotado</span>}
+                            </span>
+                          )}
+                        </span>
                         <span className="text-xs text-cacao-mute shrink-0">
                           {ins.precioBaseUsd !== null
                             ? `${fmtUsd(precioLegible(ins.precioBaseUsd, ins.unidadBase).precio)}/${precioLegible(ins.precioBaseUsd, ins.unidadBase).unidad}`
