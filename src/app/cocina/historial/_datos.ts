@@ -16,7 +16,6 @@ import { costoPorUnidadBase, esTransformacionCrudo } from "@/lib/stock-liviano";
 import { armarHistorial, fechasDelPeriodo, usoTotalDia, type HistorialInsumo } from "@/lib/uso-diario";
 import {
   armarDias,
-  armarSubrecetas,
   compararDia,
   type Comparacion,
   type CompraHist,
@@ -25,7 +24,6 @@ import {
   type ProcHist,
   type VentaHist,
 } from "@/lib/historial";
-import { convertirParaCosto } from "@/lib/units";
 import { montoVenta } from "@/lib/semana";
 
 const TIPOS_PERDIDA_SET = new Set<string>(TIPOS_PERDIDA.map((t) => t.value));
@@ -37,7 +35,6 @@ type Datos = {
   procesamientos: ProcHist[];
   perdidas: PerdidaHist[];
   historial: Map<string, HistorialInsumo>;
-  subrecetas: ReturnType<typeof armarSubrecetas>;
 };
 
 export type FilaInsumo = { insumo: Insumo; usado: number; usd: number | null; c: Comparacion };
@@ -51,8 +48,6 @@ export type DatosHistorial = {
   insumosPorDia: Map<string, FilaInsumo[]>;
   insumosUsd: (fecha: string) => number;
 };
-
-const convertir = (c: number, d: string, h: string) => convertirParaCosto(c, d, h)?.resultado ?? null;
 
 /** Lee el período [desde, hasta] y arma los días (del más nuevo al más viejo). */
 export function useDatosHistorial(desde: string, hasta: string, activo = true): DatosHistorial {
@@ -100,7 +95,6 @@ export function useDatosHistorial(desde: string, hasta: string, activo = true): 
         const ventasHist: VentaHist[] = ventas.map((v) => ({
           fecha: String(v.fecha).slice(0, 10),
           producto: (v.recetaNombre ?? "").trim() || "Venta sin nombre",
-          recetaId: v.recetaId,
           cantidad: v.cantidad,
           usd: montoVenta(v),
           esMerma: false,
@@ -125,13 +119,6 @@ export function useDatosHistorial(desde: string, hasta: string, activo = true): 
                 .map((v) => ({ fecha: v.fecha, producto: v.producto, cantidad: v.cantidad, usd: 0, esMerma: true })),
             ],
             procesamientos,
-            subrecetas: armarSubrecetas({
-              fechas: fechasDelPeriodo(desde, hasta),
-              ventas: ventasHist,
-              recetas,
-              procesamientos,
-              convertir,
-            }),
           },
         });
       } catch (e) {
@@ -158,7 +145,6 @@ export function useDatosHistorial(desde: string, hasta: string, activo = true): 
       compras: datos.compras,
       procesamientos: datos.procesamientos,
       perdidas: datos.perdidas,
-      subrecetas: datos.subrecetas,
     });
   }, [datos, desde, hasta]);
 

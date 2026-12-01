@@ -93,7 +93,6 @@ export function queryHistorial(o: { periodo: Periodo | null; rango: Rango; filtr
 export type VentaHist = {
   fecha: string;
   producto: string;
-  recetaId?: string;
   cantidad: number;
   usd: number;
   esMerma: boolean;
@@ -101,20 +100,6 @@ export type VentaHist = {
 export type CompraHist = { fecha: string; insumoId: string; cantidadBase: number; usd: number };
 export type ProcHist = { fecha: string; insumoId: string; crudo: number; procesado: number };
 export type PerdidaHist = { fecha: string; insumoId: string; cantidad: number };
-
-/** Una subreceta que las ventas del día hicieron preparar. */
-export type SubrecetaDia = {
-  recetaId: string;
-  nombre: string;
-  /** Unidad del rendimiento (g, ml, unidad). */
-  unidad: string;
-  /** Cantidad que pidieron las ventas, en esa unidad. */
-  cantidad: number;
-  /** Tandas = cantidad ÷ rendimiento de la ficha. null si la ficha no lo dice. */
-  tandas: number | null;
-  /** Merma (%) al procesar los insumos de la subreceta ese día. null si no hubo. */
-  mermaPorc: number | null;
-};
 
 export type PlatoDia = { nombre: string; unidades: number; usd: number };
 export type LoteDia = { insumoId: string; crudo: number; procesado: number; lotes: number };
@@ -126,7 +111,6 @@ export type DiaHistorial = {
   ventasUsd: number;
   platos: number;
   porPlato: PlatoDia[];
-  subrecetas: SubrecetaDia[];
   mermasReceta: { nombre: string; unidades: number }[];
   produccion: LoteDia[];
   perdidas: CantidadInsumo[];
@@ -151,7 +135,6 @@ export function armarDias(input: {
   compras: CompraHist[];
   procesamientos: ProcHist[];
   perdidas: PerdidaHist[];
-  subrecetas?: (SubrecetaDia & { fecha: string })[];
 }): DiaHistorial[] {
   const dentro = new Set(input.fechas);
   const ventas = new Map<string, Map<string, PlatoDia>>();
@@ -210,22 +193,18 @@ export function armarDias(input: {
       const ventasUsd = porPlato.reduce((s, p) => s + p.usd, 0);
       const platos = porPlato.reduce((s, p) => s + p.unidades, 0);
       const comprasUsd = compras.reduce((s, c) => s + c.usd, 0);
-      const subrecetas = (input.subrecetas ?? [])
-        .filter((x) => x.fecha === fecha)
-        .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
       return {
         fecha,
         ventasUsd,
         platos,
         porPlato,
-        subrecetas,
         mermasReceta,
         produccion,
         perdidas,
         compras,
         comprasUsd,
         hayMovimiento:
-          porPlato.length + subrecetas.length + mermasReceta.length + produccion.length + perdidas.length + compras.length > 0,
+          porPlato.length + mermasReceta.length + produccion.length + perdidas.length + compras.length > 0,
       };
     });
 }
@@ -294,98 +273,4 @@ export function mermaProduccion(lotes: LoteDia[]): { crudo: number; merma: numbe
   const crudo = lotes.reduce((s, l) => s + l.crudo, 0);
   const merma = lotes.reduce((s, l) => s + Math.max(0, l.crudo - l.procesado), 0);
   return { crudo, merma, porc: crudo > 0 ? (merma / crudo) * 100 : null };
-}
-
-
-// ─── Subrecetas ────────────────────────────────────────────────────
-
-export type RecetaParaSub = {
-  id: string;
-  nombre: string;
-  porciones: number;
-  esSubreceta: boolean;
-  rendimiento?: number | null;
-  rendimientoUnidad?: string | null;
-  ingredientes: { insumoId?: string; subrecetaId?: string; cantidad: number; unidad: string }[];
-};
-
-export type ConvertirUnidad = (cantidad: number, desde: string, hacia: string) => number | null;
-
-/**
- * Cuánto de cada subreceta pidió vender `raciones` de `recetaId` (en la unidad
- * de rendimiento de la subreceta). Sigue el mismo cálculo que el descuento de
- * stock: una subreceta sin rendimiento no se puede resolver y se omite.
- */
-export function consumoSubrecetas(
-  recetaId: string,
-  raciones: number,
-  recetas: RecetaParaSub[],
-  convertir: ConvertirUnidad,
-): Map<string, number> {
-  const acc = new Map<string, number>();
-  const porId = new Map(recetas.map((r) => [r.id, r]));
-  const rec = (id: string, factor: number, visitados: Set<string>, prof: number) => {
-    if (prof > 5 || visitados.has(id)) return;
-    const r = porId.get(id);
-    if (!r) return;
-    const sig = new Set(visitados).add(id);
-    for (const ing of r.ingredientes) {
-      if (!ing.subrecetaId) continue;
-      const sub = porId.get(ing.subrecetaId);
-      if (!sub || !sub.rendimiento || sub.rendimiento <= 0) continue;
-      let cant = (ing.cantidad * factor) / (r.porciones || 1);
-      if (sub.rendimientoUnidad) cant = convertir(cant, ing.unidad, sub.rendimientoUnidad) ?? cant;
-      acc.set(sub.id, (acc.get(sub.id) ?? 0) + cant);
-      rec(sub.id, (cant / sub.rendimiento) * (sub.porciones || 1), sig, prof + 1);
-    }
-  };
-  if (raciones > 0) rec(recetaId, raciones, new Set(), 0);
-  return acc;
-}
-
-/**
- * Subrecetas del día: lo que pidieron las ventas (sin mermas de receta), en
- * tandas, y la merma (%) de los procesamientos del mismo día de los insumos
- * que la subreceta lleva directo. Hoy no hay un registro de «tandas hechas»
- * de una subreceta: esto es lo que las ventas del día hicieron preparar.
- */
-export function armarSubrecetas(input: {
-  fechas: string[];
-  ventas: VentaHist[];
-  recetas: RecetaParaSub[];
-  procesamientos: ProcHist[];
-  convertir: ConvertirUnidad;
-}): (SubrecetaDia & { fecha: string })[] {
-  const dentro = new Set(input.fechas);
-  const porId = new Map(input.recetas.map((r) => [r.id, r]));
-  const porDia = new Map<string, Map<string, number>>();
-  for (const v of input.ventas) {
-    if (v.esMerma || !v.recetaId || !dentro.has(v.fecha)) continue;
-    for (const [sub, cant] of consumoSubrecetas(v.recetaId, v.cantidad, input.recetas, input.convertir)) {
-      const m = porDia.get(v.fecha) ?? new Map<string, number>();
-      m.set(sub, (m.get(sub) ?? 0) + cant);
-      porDia.set(v.fecha, m);
-    }
-  }
-  const out: (SubrecetaDia & { fecha: string })[] = [];
-  for (const [fecha, m] of porDia) {
-    for (const [id, cantidad] of m) {
-      const r = porId.get(id);
-      if (!r) continue;
-      const insumos = new Set(r.ingredientes.filter((i) => i.insumoId).map((i) => i.insumoId as string));
-      const procs = input.procesamientos.filter((p) => p.fecha === fecha && insumos.has(p.insumoId));
-      const crudo = procs.reduce((s, p) => s + p.crudo, 0);
-      const merma = procs.reduce((s, p) => s + Math.max(0, p.crudo - p.procesado), 0);
-      out.push({
-        fecha,
-        recetaId: id,
-        nombre: r.nombre,
-        unidad: r.rendimientoUnidad || "",
-        cantidad,
-        tandas: r.rendimiento && r.rendimiento > 0 ? cantidad / r.rendimiento : null,
-        mermaPorc: crudo > 0 ? (merma / crudo) * 100 : null,
-      });
-    }
-  }
-  return out;
 }

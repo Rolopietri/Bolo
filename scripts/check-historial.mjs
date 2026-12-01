@@ -2,9 +2,7 @@
 // `npm run test:historial`.
 import {
   armarDias,
-  armarSubrecetas,
   compararDia,
-  consumoSubrecetas,
   leerSecciones,
   mermaProduccion,
   queryHistorial,
@@ -107,37 +105,6 @@ ok("combinación en orden de flujo", leerSecciones("mermas,compras").join() === 
 ok("recetas era platos", leerSecciones("recetas").join() === "platos");
 ok("lo desconocido se ignora", leerSecciones("x,ventas").join() === "ventas");
 ok("texto de la combinación", textoSecciones(["compras", "mermas"]) === "Compras + Mermas");
-
-console.log("Historial: subrecetas");
-const recetas = [
-  { id: "plato", nombre: "Sanduche", porciones: 1, esSubreceta: false, ingredientes: [{ insumoId: "pan", cantidad: 1, unidad: "unidad" }, { subrecetaId: "salsa", cantidad: 50, unidad: "g" }] },
-  { id: "salsa", nombre: "Salsa de la casa", porciones: 1, esSubreceta: true, rendimiento: 1000, rendimientoUnidad: "g", ingredientes: [{ insumoId: "cebolla", cantidad: 400, unidad: "g" }, { subrecetaId: "base", cantidad: 100, unidad: "g" }] },
-  { id: "base", nombre: "Base", porciones: 1, esSubreceta: true, rendimiento: 500, rendimientoUnidad: "g", ingredientes: [{ insumoId: "tomate", cantidad: 500, unidad: "g" }] },
-  { id: "sinrend", nombre: "Sin rendimiento", porciones: 1, esSubreceta: true, ingredientes: [] },
-];
-const igual = (c, d, h) => (d === h ? c : null);
-const cs = consumoSubrecetas("plato", 20, recetas, igual);
-ok("20 sanduches piden 1.000 g de salsa", cs.get("salsa") === 1000);
-ok("y la salsa pide a su vez 100 g de base por tanda", cs.get("base") === 100);
-const subs = armarSubrecetas({
-  fechas: ["2026-11-20", "2026-11-21"],
-  ventas: [
-    { fecha: "2026-11-20", producto: "Sanduche", recetaId: "plato", cantidad: 20, usd: 170, esMerma: false },
-    { fecha: "2026-11-20", producto: "Sanduche", recetaId: "plato", cantidad: 5, usd: 0, esMerma: true },
-    { fecha: "2026-11-21", producto: "Otro", recetaId: "otra", cantidad: 3, usd: 9, esMerma: false },
-  ],
-  recetas,
-  procesamientos: [{ fecha: "2026-11-20", insumoId: "cebolla", crudo: 1000, procesado: 800 }],
-  convertir: igual,
-});
-const salsa = subs.find((x) => x.recetaId === "salsa");
-ok("la merma de receta no pide subrecetas", salsa.cantidad === 1000);
-ok("tandas = pedido ÷ rendimiento", salsa.tandas === 1);
-ok("merma de preparación de sus insumos", salsa.mermaPorc === 20);
-ok("sin procesamientos, sin merma", subs.find((x) => x.recetaId === "base").mermaPorc === null);
-ok("receta que no existe no rompe", subs.every((x) => x.fecha === "2026-11-20"));
-const d2 = armarDias({ fechas: ["2026-11-20"], ventas: [], compras: [], procesamientos: [], perdidas: [], subrecetas: subs });
-ok("las subrecetas cuentan como movimiento del día", d2[0].subrecetas.length === 2 && d2[0].hayMovimiento);
 
 if (fallas) {
   console.error(`\n${fallas} prueba(s) fallaron.`);

@@ -5,11 +5,9 @@
 // día completo con el dibujo del Panel de cocina.
 //
 // Orden del flujo (y por qué): Compras → Platos → Insumos → Ventas → Mermas.
-// Lo comprado entra al almacén; con eso se preparan las subrecetas y se
-// emplatan los platos (Platos junta las dos cosas: es lo que la cocina hizo);
-// los platos consumen insumos (Insumos explica de dónde salió el gasto); las
-// ventas son lo que se cobró por esos platos; y las mermas cierran con lo que
-// se perdió por el camino.
+// Lo comprado entra al almacén; con eso se emplatan los platos (cuántos se
+// vendieron de cada receta); esos platos consumen insumos; las ventas son lo
+// que se cobró por ellos; y las mermas cierran con lo que se perdió por el camino.
 
 import { type ReactNode } from "react";
 import Link from "next/link";
@@ -213,9 +211,10 @@ export function TotalesPeriodo({
   const usados = dias.reduce((s, d) => s + insumosUsd(d.fecha), 0);
   const compras = dias.reduce((s, d) => s + d.comprasUsd, 0);
   const merma = mermaProduccion(dias.flatMap((d) => d.produccion));
+  const recetasVendidas = new Set(dias.flatMap((d) => d.porPlato.map((p) => p.nombre))).size;
   const tiles = [
     v("compras") && { t: "Compras", v: fmtUsd(compras), s: null },
-    v("platos") && { t: "Platos vendidos", v: fmtN(platos), s: `${dias.reduce((s, d) => s + d.subrecetas.length, 0)} subrecetas usadas` },
+    v("platos") && { t: "Platos vendidos", v: fmtN(platos), s: `${recetasVendidas} receta${recetasVendidas === 1 ? "" : "s"}` },
     v("insumos") && { t: "Insumos usados", v: fmtUsd(usados), s: "costo de lo que salió" },
     v("ventas") && { t: "Ventas", v: fmtUsd(ventas), s: `${fmtN(platos)} platos` },
     v("mermas") && {
@@ -266,12 +265,7 @@ export function ResumenDia({
       id: "platos",
       t: "Platos",
       v: dia.platos > 0 ? fmtN(dia.platos) : "—",
-      s:
-        dia.subrecetas.length > 0
-          ? `${dia.subrecetas.length} subreceta${dia.subrecetas.length === 1 ? "" : "s"}`
-          : dia.platos > 0
-            ? `${dia.porPlato.length} distinto${dia.porPlato.length === 1 ? "" : "s"}`
-            : "sin platos",
+      s: dia.platos > 0 ? `${dia.porPlato.length} receta${dia.porPlato.length === 1 ? "" : "s"}` : "sin platos",
       chip: dia.platos > 0 ? <ChipComparacion c={cmp.platos} sem="mas_mejor" /> : null,
     });
   if (v("insumos"))
@@ -385,44 +379,17 @@ export function ContenidoDia({
     }));
     bloques.push({
       id: "platos",
-      vacio: platos.length === 0 && dia.subrecetas.length === 0,
+      vacio: platos.length === 0,
       nodo: (
         <Zona eyebrow="Cocina" titulo="Platos">
-          <div className="space-y-1.5">
-            <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-cacao-mute">Subrecetas que se prepararon</div>
-            {dia.subrecetas.length === 0 ? (
-              <Vacio>Las ventas de este día no pidieron subrecetas.</Vacio>
-            ) : (
-              <ul className="space-y-2">
-                {dia.subrecetas.map((s) => (
-                  <li key={s.recetaId} className="space-y-0.5">
-                    <div className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="min-w-0 truncate text-cacao">{s.nombre}</span>
-                      <b className="shrink-0 tabular-nums text-cacao">
-                        {s.tandas != null ? `${fmtN(Math.round(s.tandas * 100) / 100)} ${s.tandas === 1 ? "tanda" : "tandas"}` : cant(s.cantidad, s.unidad)}
-                      </b>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-cacao-mute">
-                      {s.tandas != null ? <span>{cant(s.cantidad, s.unidad)} pedidos por las ventas</span> : <span>la ficha no dice cuánto rinde</span>}
-                      {s.mermaPorc != null ? (
-                        <span style={{ color: ROJO }}>merma de preparación {fmtDec(s.mermaPorc)} %</span>
-                      ) : null}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.1em] text-cacao-mute">
+            <span>Vendidos de cada receta</span>
+            {dia.platos > 0 ? <ChipComparacion c={cmp.platos} sem="mas_mejor" /> : null}
           </div>
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.1em] text-cacao-mute">
-              <span>Platos vendidos de cada receta</span>
-              {dia.platos > 0 ? <ChipComparacion c={cmp.platos} sem="mas_mejor" /> : null}
-            </div>
-            {platos.length === 0 ? <Vacio>Sin platos vendidos.</Vacio> : <ArosCaja items={platos} />}
-            {dia.porPlato.length > MAX_FILAS ? (
-              <div className="text-[11px] text-cacao-mute">y {dia.porPlato.length - MAX_FILAS} más</div>
-            ) : null}
-          </div>
+          {platos.length === 0 ? <Vacio>Sin platos vendidos.</Vacio> : <ArosCaja items={platos} />}
+          {dia.porPlato.length > MAX_FILAS ? (
+            <div className="text-[11px] text-cacao-mute">y {dia.porPlato.length - MAX_FILAS} más</div>
+          ) : null}
         </Zona>
       ),
     });
