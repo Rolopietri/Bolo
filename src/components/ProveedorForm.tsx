@@ -21,10 +21,14 @@ type FormState = {
   notas: string;
 };
 
-function estadoInicial(p?: Proveedor, nombre = ""): FormState {
+function estadoInicial(
+  p?: Proveedor,
+  nombre = "",
+  rif = "",
+): FormState {
   return {
     nombre: p?.nombre ?? nombre,
-    rif: p?.rif ?? "",
+    rif: p?.rif ?? rif,
     zona: p?.zona ?? "",
     contactoNombre: p?.contactoNombre ?? "",
     contactoTelefono: p?.contactoTelefono ?? "",
@@ -40,16 +44,16 @@ function estadoInicial(p?: Proveedor, nombre = ""): FormState {
 
 /**
  * Formulario completo de proveedor (nombre, RIF / C.I., zona, contacto, formas
- * de pago y notas). Lo usan la pantalla de Proveedores y el alta rápida desde
- * un insumo.
+ * de pago y notas). Lo usan Proveedores y el alta rápida desde un insumo,
+ * una compra o el lector de facturas.
  *
- * No es un `<form>`: en Insumos vive dentro del asistente de nuevo insumo, que
- * ya es un formulario, y los formularios anidados no son válidos. Enter en un
- * campo de una línea guarda.
+ * No es un `<form>`: a veces vive dentro de otro formulario (insumo, compra),
+ * y los formularios anidados no son válidos. Enter en un campo de una línea guarda.
  */
 export function ProveedorForm({
   inicial,
   nombreInicial,
+  rifInicial,
   titulo,
   etiquetaGuardar,
   onGuardar,
@@ -59,6 +63,8 @@ export function ProveedorForm({
 }: {
   inicial?: Proveedor;
   nombreInicial?: string;
+  /** RIF / C.I. sugerido (p. ej. el que trajo la factura). */
+  rifInicial?: string;
   titulo: string;
   etiquetaGuardar: string;
   /** Guarda el proveedor. Si lanza, el mensaje se muestra en el formulario. */
@@ -67,7 +73,9 @@ export function ProveedorForm({
   autoFocus?: boolean;
   className?: string;
 }) {
-  const [form, setForm] = useState<FormState>(() => estadoInicial(inicial, nombreInicial));
+  const [form, setForm] = useState<FormState>(() =>
+    estadoInicial(inicial, nombreInicial, rifInicial),
+  );
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

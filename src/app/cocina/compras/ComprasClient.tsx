@@ -21,6 +21,7 @@ import {
   marcarCompraPagada,
   marcarFacturaPagada,
   createProveedor,
+  type ProveedorInput,
   listInsumos,
   listProveedores,
   listInsumoProveedores,
@@ -35,6 +36,7 @@ import { displayCantidad, opcionesCantidad, precioLegible } from "@/lib/units";
 import { CantidadUnidad, factorDe } from "@/components/CantidadUnidad";
 import { useJornadaHoy } from "@/components/JornadaProvider";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { ProveedorForm } from "@/components/ProveedorForm";
 import { extractError } from "@/lib/data/error";
 import {
   deltaStockEdicion,
@@ -173,8 +175,6 @@ export function ComprasClient() {
   const editandoRef = useRef<string | null>(null);
   // Alta de proveedor en línea desde el desplegable.
   const [creandoProveedor, setCreandoProveedor] = useState(false);
-  const [nuevoProveedor, setNuevoProveedor] = useState("");
-  const [guardandoProveedor, setGuardandoProveedor] = useState(false);
   // true si el proveedor lo sugirió el sistema al elegir el insumo (se puede
   // reemplazar al cambiar de insumo); false si lo eligió la persona.
   const [proveedorAuto, setProveedorAuto] = useState(false);
@@ -283,40 +283,20 @@ export function ComprasClient() {
     setAdding(false);
     setEditingId(null);
     setCreandoProveedor(false);
-    setNuevoProveedor("");
     setProveedorAuto(false);
     setFiscalCarga(null);
   }
 
-  // Alta rápida de proveedor (solo nombre) desde el desplegable; queda guardado
-  // en la lista de proveedores y seleccionado en la compra.
-  async function agregarProveedor() {
-    const nombre = nuevoProveedor.trim();
-    if (!nombre) return;
-    setGuardandoProveedor(true);
-    setError(null);
-    try {
-      const nuevo = await createProveedor({
-        nombre,
-        aceptaBsBcvDolar: false,
-        aceptaBsBcvEuro: false,
-        aceptaBsParalela: false,
-        aceptaUsdEfectivo: false,
-        aceptaUsdDivisa: false,
-        activo: true,
-      });
-      setProveedores((prev) =>
-        [...prev, nuevo].sort((a, b) => a.nombre.localeCompare(b.nombre)),
-      );
-      setForm((f) => ({ ...f, proveedorId: nuevo.id }));
-      setProveedorAuto(false);
-      setCreandoProveedor(false);
-      setNuevoProveedor("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Error creando proveedor");
-    } finally {
-      setGuardandoProveedor(false);
-    }
+  // Ficha completa del proveedor (la misma de Proveedores), sin salir de la
+  // compra. Si falla, lanza: el formulario muestra el mensaje y sigue abierto.
+  async function agregarProveedor(input: ProveedorInput) {
+    const nuevo = await createProveedor(input);
+    setProveedores((prev) =>
+      [...prev, nuevo].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    );
+    setForm((f) => ({ ...f, proveedorId: nuevo.id }));
+    setProveedorAuto(false);
+    setCreandoProveedor(false);
   }
 
   // Abre el formulario con el modo de IVA, la tasa y los Bs de esa compra.
@@ -690,6 +670,10 @@ export function ComprasClient() {
 
   async function guardarCompra(confirmado: boolean) {
     if (!form.insumoId || !form.fecha || !(cantidadEnCompra > 0)) return;
+    if (creandoProveedor) {
+      setError("Guarda o cancela el proveedor nuevo antes de guardar la compra.");
+      return;
+    }
     setError(null);
 
     // precio_total es lo pagado (con IVA si corresponde). El costo del insumo
@@ -851,7 +835,6 @@ export function ComprasClient() {
     setEditingId(null);
     setFiscalCarga(null);
     setCreandoProveedor(false);
-    setNuevoProveedor("");
     setProveedorAuto(false);
     setForm({
       ...emptyForm,
@@ -984,7 +967,6 @@ export function ComprasClient() {
                   const v = e.target.value;
                   if (v === "__nuevo__") {
                     setCreandoProveedor(true);
-                    setNuevoProveedor("");
                   } else {
                     setCreandoProveedor(false);
                     setProveedorAuto(false);
@@ -1023,34 +1005,6 @@ export function ComprasClient() {
                 )}
                 <option value="__nuevo__">+ Nuevo proveedor…</option>
               </select>
-              {creandoProveedor && (
-                <div className="mt-2 flex gap-2">
-                  <input
-                    type="text"
-                    value={nuevoProveedor}
-                    onChange={(e) => setNuevoProveedor(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        agregarProveedor();
-                      }
-                    }}
-                    placeholder="Nombre del proveedor nuevo"
-                    autoFocus
-                    autoCapitalize="words"
-                    spellCheck={false}
-                    className="flex-1 rounded-lg ring-1 ring-marfil px-3 py-2"
-                  />
-                  <button
-                    type="button"
-                    onClick={agregarProveedor}
-                    disabled={guardandoProveedor || !nuevoProveedor.trim()}
-                    className="shrink-0 rounded-lg bg-cacao text-white px-3 py-2 text-sm font-medium hover:bg-terracotta transition-colors disabled:opacity-50"
-                  >
-                    {guardandoProveedor ? "Guardando…" : "Agregar"}
-                  </button>
-                </div>
-              )}
               {!creandoProveedor &&
                 form.proveedorId &&
                 (() => {
@@ -1068,6 +1022,15 @@ export function ComprasClient() {
                 })()}
             </label>
           </div>
+          {creandoProveedor && (
+            <ProveedorForm
+              titulo="Nuevo proveedor"
+              etiquetaGuardar="Guardar y elegir"
+              onGuardar={agregarProveedor}
+              onCancelar={() => setCreandoProveedor(false)}
+              className="bg-marfil-soft/40"
+            />
+          )}
 
           <label className="text-sm text-cacao block">
             Fecha de registro

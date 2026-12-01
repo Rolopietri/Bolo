@@ -1191,8 +1191,7 @@ export function InsumosClient({
         <span className="text-sm text-cacao">¿Se prepara antes de usarlo?</span>
       </label>
       <span className="text-[10px] text-cacao-mute block mt-1">
-        Márcalo si lo limpias, cocinas o porcionas antes de venderlo (pollo, tocineta, aguacate…). Así
-        llevamos aparte lo crudo y lo ya preparado, y contamos lo que se pierde en el proceso.
+        Márcalo si lo limpias, cocinas o porcionas antes de venderlo.
       </span>
       {form.seProcesa && (
         <label className="mt-3 block text-sm text-cacao">

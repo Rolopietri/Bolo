@@ -17,9 +17,11 @@ import {
   createComprasLote,
   createInsumo,
   createProveedor,
+  type ProveedorInput,
   getTasaBcvPorFecha,
   type CompraInput,
 } from "@/lib/data/cocina";
+import { ProveedorForm } from "@/components/ProveedorForm";
 import {
   guardarEquivalencias,
   listEquivalencias,
@@ -418,8 +420,6 @@ export function EscanearFactura({
   const [borradorInsumo, setBorradorInsumo] = useState<{ nombre: string; unidad: string }>({ nombre: "", unidad: "unidad" });
   const [guardandoInsumo, setGuardandoInsumo] = useState(false);
   const [segundosLectura, setSegundosLectura] = useState(0);
-  const [nuevoProveedor, setNuevoProveedor] = useState("");
-  const [guardandoProveedor, setGuardandoProveedor] = useState(false);
   const fotoRef = useRef<HTMLInputElement>(null);
   const [camara, setCamara] = useState(false);
   const galeriaRef = useRef<HTMLInputElement>(null);
@@ -608,7 +608,6 @@ export function EscanearFactura({
     // Si no se reconoce, el proveedor queda en blanco (el nombre leído solo se
     // propone si la persona elige "+ Nuevo proveedor…").
     setCreandoProveedor(false);
-    setNuevoProveedor("");
     const confianza = new Map<string, "alta" | "baja">();
     const base: Producto[] = f.lineas.map((l) => {
       const key = nuevaKey();
@@ -797,32 +796,14 @@ export function EscanearFactura({
     }
   }
 
-  async function agregarProveedor() {
-    const nombre = nuevoProveedor.trim();
-    if (!nombre) return;
-    setGuardandoProveedor(true);
-    setError(null);
-    try {
-      const nuevo = await createProveedor({
-        nombre,
-        aceptaBsBcvDolar: false,
-        aceptaBsBcvEuro: false,
-        aceptaBsParalela: false,
-        aceptaUsdEfectivo: false,
-        aceptaUsdDivisa: false,
-        activo: true,
-      });
-      if (leido.rif) await setProveedorRif(nuevo.id, leido.rif).catch(() => {});
-      onProveedorCreado({ ...nuevo, rif: leido.rif || undefined });
-      setCab((c) => ({ ...c, proveedorId: nuevo.id }));
-      setMemoria(new Map());
-      setCreandoProveedor(false);
-      setNuevoProveedor("");
-    } catch (e) {
-      setError(extractError(e, "No se pudo crear el proveedor"));
-    } finally {
-      setGuardandoProveedor(false);
-    }
+  // Ficha completa, sin salir del lector. El RIF de la factura se prellena
+  // en el formulario (se puede corregir). Si falla, lanza para que se vea ahí.
+  async function agregarProveedor(input: ProveedorInput) {
+    const nuevo = await createProveedor(input);
+    onProveedorCreado(nuevo);
+    setCab((c) => ({ ...c, proveedorId: nuevo.id }));
+    setMemoria(new Map());
+    setCreandoProveedor(false);
   }
 
   // ── Cuentas ──
@@ -950,6 +931,10 @@ export function EscanearFactura({
 
   async function registrarTodas(confirmado = false) {
     setError(null);
+    if (creandoProveedor) {
+      setError("Guarda o cancela el proveedor nuevo antes de registrar la factura.");
+      return;
+    }
     if (productos.length === 0) {
       setError("Agrega al menos un producto.");
       return;
@@ -1268,7 +1253,6 @@ export function EscanearFactura({
                 const v = e.target.value;
                 if (v === "__nuevo__") {
                   setCreandoProveedor(true);
-                  setNuevoProveedor(leido.nombre);
                 } else {
                   setCreandoProveedor(false);
                   void elegirProveedor(v);
@@ -1284,33 +1268,18 @@ export function EscanearFactura({
               ))}
               <option value="__nuevo__">+ Nuevo proveedor…</option>
             </select>
-            {creandoProveedor && (
-              <div className="mt-2 flex gap-2">
-                <input
-                  type="text"
-                  value={nuevoProveedor}
-                  onChange={(e) => setNuevoProveedor(e.target.value)}
-                  placeholder="Nombre del proveedor nuevo"
-                  autoCapitalize="words"
-                  spellCheck={false}
-                  className="flex-1 rounded-lg ring-1 ring-marfil px-3 py-2"
-                />
-                <button
-                  type="button"
-                  onClick={() => void agregarProveedor()}
-                  disabled={guardandoProveedor || !nuevoProveedor.trim()}
-                  className="shrink-0 rounded-lg bg-cacao text-white px-3 py-2 text-sm font-medium hover:bg-terracotta transition-colors disabled:opacity-50"
-                >
-                  {guardandoProveedor ? "Guardando…" : "Agregar"}
-                </button>
-              </div>
-            )}
-            {creandoProveedor && leido.rif && (
-              <span className="text-[11px] text-cacao-mute block mt-1">
-                No está en tu lista. Se guardará con su RIF {leido.rif} para reconocerlo la próxima vez.
-              </span>
-            )}
           </label>
+          {creandoProveedor && (
+            <ProveedorForm
+              titulo="Nuevo proveedor"
+              etiquetaGuardar="Guardar y elegir"
+              nombreInicial={leido.nombre}
+              rifInicial={leido.rif}
+              onGuardar={agregarProveedor}
+              onCancelar={() => setCreandoProveedor(false)}
+              className="bg-marfil-soft/40"
+            />
+          )}
 
           <label className="text-sm text-cacao block">
             Fecha

@@ -71,10 +71,6 @@ function errorProveedor(error: { code?: string; message?: string }): unknown {
   const m = error.message ?? "";
   if (error.code === "23505" && /rif/i.test(m))
     return new Error("Ya tienes un proveedor con ese RIF / C.I.");
-  if (esColumnaAusente(error) && /zona/i.test(m))
-    return new Error(
-      "La zona del proveedor todavía no está activada en la base de datos. Guarda sin zona por ahora.",
-    );
   return error;
 }
 
@@ -106,8 +102,7 @@ export async function createProveedor(
       acepta_usd_divisa: input.aceptaUsdDivisa,
       notas: input.notas ?? null,
       activo: input.activo,
-      // Opcionales: solo viajan si se llenaron, para que crear un proveedor
-      // siga funcionando aunque la columna `zona` todavía no exista.
+      // Opcionales: solo viajan si se llenaron.
       ...camposOpcionalesProveedor(input),
     })
     .select("*")
@@ -141,19 +136,18 @@ export async function updateProveedor(
     db.acepta_usd_divisa = patch.aceptaUsdDivisa;
   if (patch.notas !== undefined) db.notas = patch.notas ?? null;
   if (patch.activo !== undefined) db.activo = patch.activo;
-  // RIF y zona: "" los borra. Si la columna `zona` aún no existe y se está
-  // vaciando, se omite en vez de fallar.
+  // RIF y zona: "" los borra.
   if (patch.rif !== undefined) db.rif = patch.rif.trim().toUpperCase() || null;
-  const zona = patch.zona !== undefined ? patch.zona.trim() || null : undefined;
-  if (zona !== undefined) db.zona = zona;
+  if (patch.zona !== undefined) db.zona = patch.zona.trim() || null;
 
-  let res = await sb.from("proveedores").update(db).eq("id", id).select("*").single();
-  if (res.error && zona === null && esColumnaAusente(res.error)) {
-    delete db.zona;
-    res = await sb.from("proveedores").update(db).eq("id", id).select("*").single();
-  }
-  if (res.error) throw errorProveedor(res.error);
-  return rowToProveedor(res.data as ProveedorRow);
+  const { data, error } = await sb
+    .from("proveedores")
+    .update(db)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw errorProveedor(error);
+  return rowToProveedor(data as ProveedorRow);
 }
 
 export async function deleteProveedor(id: string): Promise<void> {
