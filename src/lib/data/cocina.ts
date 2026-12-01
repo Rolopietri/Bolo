@@ -3,6 +3,7 @@
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fechaCivilCaracas, getTasaJornadaPorFecha, jornadaHoy } from "@/lib/data/jornada-cocina";
 import { normalizarNombreCatalogo } from "@/lib/text";
+import { evaluarEliminar, nombresRecetasUnicos, type UsoInsumo } from "@/lib/insumo-eliminar";
 import { esColumnaAusente, esFuncionAusente, filaCompra } from "@/lib/iva-compra";
 import type {
   Proveedor,
@@ -356,10 +357,68 @@ export async function updateInsumo(
   return rowToInsumo(data as InsumoRow);
 }
 
+/** Borra el insumo de verdad. Solo para uno SIN historial: antes, `usoInsumo`
+ *  + `evaluarEliminar`. Aquí se vuelve a comprobar y, si apareció uso, no borra
+ *  (las FKs de compras, procesamientos y movimientos borrarían en cascada). */
 export async function deleteInsumo(id: string): Promise<void> {
+  const decision = evaluarEliminar(await usoInsumo(id).catch(() => null));
+  if (decision.estado !== "libre") {
+    throw new Error(
+      decision.estado === "con_uso"
+        ? "Este insumo tiene historial: desactívalo en lugar de borrarlo."
+        : "No pude comprobar si el insumo tiene historial; no lo borré.",
+    );
+  }
   const sb = createSupabaseBrowserClient();
   const { error } = await sb.from("insumos").delete().eq("id", id);
   if (error) throw error;
+}
+
+/** Cuenta dónde se usa un insumo (solo lectura). Lanza si alguna consulta falla. */
+export async function usoInsumo(id: string): Promise<UsoInsumo> {
+  const sb = createSupabaseBrowserClient();
+  const cuenta = async (tabla: string, filtro?: string): Promise<number> => {
+    let q = sb.from(tabla).select("*", { count: "exact", head: true });
+    q = filtro ? q.or(filtro) : q.eq("insumo_id", id);
+    const { count, error } = await q;
+    if (error) throw error;
+    return count ?? 0;
+  };
+  const lineas = sb.from("receta_ingredientes").select("receta_id").eq("insumo_id", id);
+  const [
+    lin, compras, procesamientos, abiertos, movimientos, ventas, planes,
+    prov, equiv, avisos, saldos, pos,
+  ] = await Promise.all([
+    lineas,
+    cuenta("compras"),
+    cuenta("procesamientos"),
+    cuenta("procesamientos_abiertos"),
+    cuenta("stock_movimientos"),
+    cuenta("ventas", `insumo_id.eq.${id},swap_from_insumo_id.eq.${id},swap_to_insumo_id.eq.${id}`),
+    cuenta("cocina_plan_compromisos"),
+    cuenta("insumo_proveedores"),
+    cuenta("factura_equivalencias"),
+    cuenta("avisos_inventario"),
+    cuenta("cocina_jornada_saldos"),
+    cuenta("pos_clasificacion", `insumo_id.eq.${id},swap_from_insumo_id.eq.${id},swap_to_insumo_id.eq.${id}`),
+  ]);
+  if (lin.error) throw lin.error;
+  const ids = [...new Set((lin.data ?? []).map((r: { receta_id: string }) => r.receta_id))];
+  let nombres: string[] = [];
+  if (ids.length > 0) {
+    const { data, error } = await sb.from("recetas").select("nombre").in("id", ids);
+    if (error) throw error;
+    nombres = nombresRecetasUnicos((data ?? []).map((r: { nombre: string }) => r.nombre));
+  }
+  return {
+    recetas: nombres,
+    compras,
+    procesamientos: procesamientos + abiertos,
+    movimientos,
+    ventas,
+    planes,
+    vinculos: prov + equiv + avisos + saldos + pos,
+  };
 }
 
 /** Refresca el precio de un insumo al precio de hoy SIN registrar una compra.
