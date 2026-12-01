@@ -7,6 +7,13 @@
 // Si no hay orden, o la columna todavía no existe, se usa el catálogo.
 
 import { funcionActiva } from "./modulos.mjs";
+import { areaNav } from "./navegacion.mjs";
+
+/** Título y página intermedia de un área de Cocina, del mapa de navegación. */
+function area(id) {
+  const { titulo, href } = areaNav("cocina", id);
+  return { titulo, href };
+}
 
 /**
  * @typedef {"planes"} FuncionPastilla
@@ -37,8 +44,7 @@ import { funcionActiva } from "./modulos.mjs";
 export const GRUPOS_HOME = [
   {
     id: "inventario",
-    titulo: "Inventario",
-    href: "/cocina/catalogo",
+    ...area("inventario"),
     accesos: [
       { id: "stock", href: "/cocina/insumos", label: "Inventario", dataGuia: "accion-stock" },
       { id: "uso", href: "/cocina/insumos?vista=uso", label: "Uso diario" },
@@ -48,8 +54,7 @@ export const GRUPOS_HOME = [
   },
   {
     id: "recetas",
-    titulo: "Recetas",
-    href: "/cocina/recetario",
+    ...area("recetas"),
     accesos: [
       { id: "recetas", href: "/cocina/recetas", label: "Recetas" },
       { id: "costeo", href: "/cocina/costeo", label: "Costeo" },
@@ -59,8 +64,7 @@ export const GRUPOS_HOME = [
   },
   {
     id: "operacion",
-    titulo: "Operación",
-    href: "/cocina/inventario",
+    ...area("operacion"),
     accesos: [
       { id: "compras", href: "/cocina/compras", label: "Compras" },
       { id: "ventas", href: "/cocina/ventas", label: "Ventas" },

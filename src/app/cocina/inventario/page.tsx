@@ -3,7 +3,8 @@ import { funcionActiva } from "@/lib/modulos.mjs";
 import { MenuLista, type MenuItem } from "@/components/MenuLista";
 import { CalendarIcon, CartIcon, ReceiptIcon, ClipboardIcon } from "@/components/icons";
 import { InventarioVacio } from "./InventarioVacio";
-import { CabeceraPagina } from "../_CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
 
 const PLANES: MenuItem = {
   href: "/cocina/inventario/planes",
@@ -39,9 +40,10 @@ export default function InventarioHubPage() {
   const modulos = planes ? [PLANES, ...SUBMODULOS] : SUBMODULOS;
   return (
     <>
-      <Header subtitle="Operación" subtitleHref="/cocina/inventario" />
+      <Header {...chipNav("cocina", "operacion")} />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <CabeceraPagina
+          modulo="cocina"
           titulo="Operación"
           descripcion={
             planes

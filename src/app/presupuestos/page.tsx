@@ -1,4 +1,6 @@
 import { Header } from "@/components/Header";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
 import { MenuLista, type MenuItem } from "@/components/MenuLista";
 import { DocIcon, ClipboardIcon, BoxIcon, UsersIcon } from "@/components/icons";
 
@@ -6,7 +8,7 @@ const modulos: MenuItem[] = [
   {
     href: "/presupuestos/lista",
     label: "Presupuestos",
-    desc: "Histórico de cotizaciones generadas + crear nuevo.",
+    desc: "Las cotizaciones que armaste, y crear una nueva.",
     Icon: DocIcon,
   },
   {
@@ -18,13 +20,13 @@ const modulos: MenuItem[] = [
   {
     href: "/presupuestos/inventario",
     label: "Inventario de alquiler",
-    desc: "Mobiliario y objetos que ofrecemos para eventos.",
+    desc: "Mobiliario y objetos que alquilas en eventos.",
     Icon: BoxIcon,
   },
   {
     href: "/presupuestos/contratistas",
     label: "Contratistas",
-    desc: "Servicios de terceros que ofrecemos al cliente.",
+    desc: "Servicios de terceros que ofreces al cliente.",
     Icon: UsersIcon,
   },
 ];
@@ -32,20 +34,14 @@ const modulos: MenuItem[] = [
 export default function PresupuestosHub() {
   return (
     <>
-      <Header subtitle="Presupuestos" subtitleHref="/presupuestos" />
+      <Header {...chipNav("presupuestos")} />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
-        <section className="mb-8">
-          <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">
-            Eventos & cotizaciones
-          </p>
-          <h1 className="mt-2 font-cinzel text-2xl sm:text-3xl tracking-[0.12em] uppercase text-cacao">
-            Presupuestos
-          </h1>
-          <p className="mt-3 font-serif italic text-cacao-soft max-w-2xl">
-            Todo lo que arma un presupuesto de evento: tus servicios, tu
-            inventario de alquiler, y la red de contratistas que coordinas.
-          </p>
-        </section>
+        <CabeceraPagina
+          modulo="presupuestos"
+          volver="inicio"
+          titulo="Presupuestos"
+          descripcion="Cotizaciones de eventos: servicios, alquiler y contratistas."
+        />
 
         <MenuLista items={modulos} />
       </main>

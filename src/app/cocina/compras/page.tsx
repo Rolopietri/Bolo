@@ -3,16 +3,16 @@ import Link from "next/link";
 import { ComprasClient } from "./ComprasClient";
 import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
-import { CabeceraPagina } from "../_CabeceraPagina";
-import { chipArea } from "../_areas";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
 
 export default function ComprasPage() {
   return (
     <>
-      <Header {...chipArea("operacion")} />
+      <Header {...chipNav("cocina", "operacion")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <CabeceraPagina
-          area="operacion"
+          modulo="cocina"
           titulo="Compras"
           descripcion="Registra lo que llega. El stock y el precio se actualizan solos."
         >

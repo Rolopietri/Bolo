@@ -1,8 +1,8 @@
 import { Header } from "@/components/Header";
 import Link from "next/link";
 import { CierreCajaPantalla } from "../CierreCajaForm";
-import { CabeceraPagina } from "../../_CabeceraPagina";
-import { chipArea } from "../../_areas";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
 
 export default async function CierreCajaPage({
   searchParams,
@@ -13,14 +13,13 @@ export default async function CierreCajaPage({
   const inicial = typeof fecha === "string" ? fecha : null;
   return (
     <>
-      <Header {...chipArea("operacion")} />
+      <Header {...chipNav("cocina", "operacion")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <CabeceraPagina
-          area="operacion"
+          modulo="cocina"
           titulo="Cierre de caja"
           descripcion="Anota lo que entró en el día. Bolo lo compara con las ventas."
-          atrasHref="/cocina/ventas"
-          atrasLabel="← Ventas"
+          volver={{ href: "/cocina/ventas", label: "Ventas" }}
           acciones={
             <Link
               href="/administracion?seccion=cierre"

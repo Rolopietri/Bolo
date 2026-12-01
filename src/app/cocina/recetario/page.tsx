@@ -1,7 +1,8 @@
 import { Header } from "@/components/Header";
 import { MenuLista, type MenuItem } from "@/components/MenuLista";
 import { BalanzaIcon, BookIcon, CalculatorIcon, PlusIcon } from "@/components/icons";
-import { CabeceraPagina } from "../_CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
 
 const SUBMODULOS: MenuItem[] = [
   {
@@ -33,9 +34,10 @@ const SUBMODULOS: MenuItem[] = [
 export default function RecetarioHubPage() {
   return (
     <>
-      <Header subtitle="Recetas" subtitleHref="/cocina/recetario" />
+      <Header {...chipNav("cocina", "recetas")} />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <CabeceraPagina
+          modulo="cocina"
           titulo="Recetas"
           descripcion="Recetas, costos, un plato nuevo y la producción del día."
         />

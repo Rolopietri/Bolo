@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Header } from "@/components/Header";
+import { chipSuelta } from "@/lib/navegacion.mjs";
 
 const directores: { nombre: string; roles: string[] }[] = [
   { nombre: "Ana María Pietri", roles: ["Directora"] },
@@ -110,7 +111,7 @@ function PersonaCard({
 export default function LaQuintaPage() {
   return (
     <>
-      <Header subtitle="La Quinta" subtitleHref="/la-quinta" />
+      <Header {...chipSuelta("/la-quinta")} />
       <main className="flex-1 mx-auto w-full max-w-3xl px-5 py-10 space-y-8">
         <section className="text-center">
           <Image

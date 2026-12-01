@@ -1,5 +1,5 @@
 import { Header } from "@/components/Header";
-import { chipArea } from "../../_areas";
+import { chipNav } from "@/lib/navegacion.mjs";
 import { funcionActiva } from "@/lib/modulos.mjs";
 import { RecetaDetail } from "./RecetaDetail";
 
@@ -11,7 +11,7 @@ export default async function RecetaDetailPage({
   const { id } = await params;
   return (
     <>
-      <Header {...chipArea("recetas")} />
+      <Header {...chipNav("cocina", "recetas")} />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <RecetaDetail
           id={id}

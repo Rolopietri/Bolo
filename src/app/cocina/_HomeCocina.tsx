@@ -19,6 +19,7 @@ import {
   moverEnOrden,
   ordenParaGuardar,
 } from "@/lib/orden-pastillas.mjs";
+import { EnlaceVolver } from "@/components/EnlaceVolver";
 import { BcvRateBanner } from "./BcvRateBanner";
 import { AnilloListas, useCocinaHoy } from "./_Hoy";
 import { GrupoPastillas } from "./_ModulosHome";
@@ -521,7 +522,7 @@ export function HomeCocina({ modulos }: { modulos?: string }) {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <section>
-          <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">Hoy</p>
+          <EnlaceVolver href="/" label="Inicio" />
           <h1 className="mt-2 text-balance font-cinzel text-3xl text-cacao sm:text-4xl" suppressHydrationWarning>
             {hoy.saludo}
           </h1>

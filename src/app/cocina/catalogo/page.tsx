@@ -1,7 +1,8 @@
 import { Header } from "@/components/Header";
 import { MenuLista, type MenuItem } from "@/components/MenuLista";
 import { BoxIcon, TruckIcon, UtensilsIcon } from "@/components/icons";
-import { CabeceraPagina } from "../_CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
 
 const SUBMODULOS: MenuItem[] = [
   {
@@ -27,9 +28,10 @@ const SUBMODULOS: MenuItem[] = [
 export default function CatalogoMateriasPrimasPage() {
   return (
     <>
-      <Header subtitle="Inventario" subtitleHref="/cocina/catalogo" />
+      <Header {...chipNav("cocina", "inventario")} />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <CabeceraPagina
+          modulo="cocina"
           titulo="Inventario"
           descripcion="Ingredientes, proveedores y menaje. El Panel muestra lo que está en uso hoy."
         />

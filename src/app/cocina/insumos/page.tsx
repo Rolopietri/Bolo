@@ -3,8 +3,8 @@ import { InsumosTabs, type Vista } from "./InsumosTabs";
 import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
 import { AvisosInventario } from "./AvisosInventario";
-import { CabeceraPagina } from "../_CabeceraPagina";
-import { chipArea } from "../_areas";
+import { CabeceraPagina } from "@/components/CabeceraPagina";
+import { chipNav } from "@/lib/navegacion.mjs";
 
 const VISTAS: Vista[] = ["catalogo", "panel", "uso", "alertas", "mermas", "auditoria"];
 
@@ -24,10 +24,10 @@ export default async function InsumosPage({
       : (VISTAS.find((v) => v === vistaPedida) ?? "catalogo");
   return (
     <>
-      <Header {...chipArea("inventario")} />
+      <Header {...chipNav("cocina", "inventario")} />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <CabeceraPagina
-          area="inventario"
+          modulo="cocina"
           titulo="Inventario"
           descripcion="Stock, precios y alertas. El Panel muestra lo que está en uso hoy."
         />
