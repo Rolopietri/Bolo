@@ -21,7 +21,7 @@ export default async function WifiAdminPage() {
   const base = await baseUrl();
   return (
     <>
-      <Header subtitle="WiFi de invitados" />
+      <Header subtitle="WiFi de invitados" subtitleHref="/admin/wifi" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-8">
         <WifiAdminClient baseUrl={base} />
       </main>

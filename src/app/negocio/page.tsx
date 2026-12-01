@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default function NegocioPage() {
   return (
     <>
-      <Header subtitle="Negocio" />
+      <Header subtitle="Negocio" subtitleHref="/negocio" />
       <main className="flex-1 mx-auto w-full max-w-3xl px-5 py-10">
         <section className="mb-8">
           <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">
@@ -17,7 +17,7 @@ export default function NegocioPage() {
             Perfil del negocio
           </h1>
           <p className="mt-3 font-serif italic text-cacao-soft max-w-2xl">
-            Aquí se indica el nombre del local, la hora habitual de apertura y la hora máxima de cierre, con una observación si hace falta.
+            Nombre del negocio, de quien maneja la cuenta, y el horario de la jornada.
           </p>
         </section>
         <NegocioForm />

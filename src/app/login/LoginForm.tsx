@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { guardarMiPerfil } from "@/lib/data/perfil";
 
 /**
  * Acceso con cuenta propia: el usuario crea su correo + contraseña (registro) o
@@ -32,6 +33,8 @@ export function LoginForm() {
   const [modo, setModo] = useState<Modo>("entrar");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [nombrePersona, setNombrePersona] = useState("");
+  const [nombreNegocio, setNombreNegocio] = useState("");
   const [codigo, setCodigo] = useState("");
   const [pasoRec, setPasoRec] = useState<PasoRec>("pedir");
   const [status, setStatus] = useState<"idle" | "checking">("idle");
@@ -121,9 +124,22 @@ export function LoginForm() {
       const supabase = createSupabaseBrowserClient();
 
       if (modo === "registro") {
+        const persona = nombrePersona.trim();
+        const negocio = nombreNegocio.trim();
+        if (!persona) {
+          setStatus("idle");
+          setErrorMsg("Escribe tu nombre.");
+          return;
+        }
+        if (!negocio) {
+          setStatus("idle");
+          setErrorMsg("Escribe el nombre del negocio.");
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: correo,
           password,
+          options: { data: { nombre: persona } },
         });
         if (error) throw error;
         // Si Supabase pide confirmar por correo, no hay sesión todavía.
@@ -134,6 +150,11 @@ export function LoginForm() {
           );
           setModo("entrar");
           return;
+        }
+        try {
+          await guardarMiPerfil({ nombrePersona: persona, nombreNegocio: negocio });
+        } catch {
+          // La cuenta sí se creó; el aviso de perfil aparece al entrar.
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -325,6 +346,35 @@ export function LoginForm() {
             </span>
           )}
         </label>
+
+        {esRegistro && (
+          <>
+            <label className="block">
+              <span className="text-sm font-semibold text-cacao">Tu nombre</span>
+              <input
+                type="text"
+                autoComplete="name"
+                required
+                placeholder="Cómo te llamamos"
+                value={nombrePersona}
+                onChange={(e) => setNombrePersona(e.target.value)}
+                className="mt-1.5 w-full rounded-xl ring-1 ring-marfil px-3.5 py-3 text-base text-cacao placeholder:text-cacao-mute focus:outline-none focus:ring-2 focus:ring-terracotta"
+              />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold text-cacao">Nombre del negocio</span>
+              <input
+                type="text"
+                autoComplete="organization"
+                required
+                placeholder="Cómo se llama el local"
+                value={nombreNegocio}
+                onChange={(e) => setNombreNegocio(e.target.value)}
+                className="mt-1.5 w-full rounded-xl ring-1 ring-marfil px-3.5 py-3 text-base text-cacao placeholder:text-cacao-mute focus:outline-none focus:ring-2 focus:ring-terracotta"
+              />
+            </label>
+          </>
+        )}
 
         <button
           type="submit"

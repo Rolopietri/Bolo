@@ -1,56 +1,38 @@
 import { Header } from "@/components/Header";
-import Link from "next/link";
 import { MenuLista, type MenuItem } from "@/components/MenuLista";
 import { BoxIcon, TruckIcon, UtensilsIcon } from "@/components/icons";
+import { CabeceraPagina } from "../_CabeceraPagina";
 
 const SUBMODULOS: MenuItem[] = [
   {
     href: "/cocina/insumos",
     label: "Inventario",
     Icon: BoxIcon,
-    desc: "Cómo estás (valor en cámara, qué se acaba, qué pedir) y cada insumo con su precio, uso diario y pérdidas.",
+    desc: "Stock, precios y alertas de cada insumo. También el Panel de lo que está en uso.",
   },
   {
     href: "/cocina/proveedores",
     label: "Proveedores",
     Icon: TruckIcon,
-    desc: "Contactos y modalidades de pago (Bs BCV, paralela, USD efectivo o divisa).",
+    desc: "Nombre, contacto y cómo les pagas.",
   },
   {
     href: "/cocina/menaje",
     label: "Menaje",
     Icon: UtensilsIcon,
-    desc: "Vajilla, cristalería, cubiertos y utensilios: bajas por rotura o pérdida y compras con factura.",
+    desc: "Vajilla y utensilios: altas, bajas y compras.",
   },
 ];
 
 export default function CatalogoMateriasPrimasPage() {
   return (
     <>
-      <Header subtitle="Insumos e Inventario" />
+      <Header subtitle="Inventario" subtitleHref="/cocina/catalogo" />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
-        <section className="mb-8 flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">
-              Cocina
-            </p>
-            <h1 className="mt-2 font-cinzel text-2xl sm:text-3xl tracking-[0.12em] uppercase text-cacao">
-              Insumos e Inventario
-            </h1>
-            <p className="mt-3 font-serif italic text-cacao-soft max-w-2xl">
-              Tus ingredientes, proveedores y menaje. Dentro de Insumos está el
-              estado del inventario: stock, alertas, mermas y auditoría. Costeo usa estos datos para calcular
-              el costo de tus recetas, y Compras, Ventas y Pedidos mueve el
-              inventario.
-            </p>
-          </div>
-          <Link
-            href="/cocina"
-            className="text-xs uppercase tracking-widest text-cacao-soft hover:text-cacao"
-          >
-            ← Cocina
-          </Link>
-        </section>
+        <CabeceraPagina
+          titulo="Inventario"
+          descripcion="Ingredientes, proveedores y menaje. El Panel muestra lo que está en uso hoy."
+        />
         <MenuLista items={SUBMODULOS} />
       </main>
     </>

@@ -85,6 +85,15 @@ console.log("Orden de pastillas del Home de cocina");
 const idsCatalogo = GRUPOS_HOME.flatMap((g) => g.accesos.map((a) => a.id));
 ok("ids de pastilla únicos", new Set(idsCatalogo).size, idsCatalogo.length);
 ok(
+  "cada casilla del Home tiene enlace a su página de área",
+  GRUPOS_HOME.map((g) => ({ id: g.id, href: g.href })),
+  [
+    { id: "inventario", href: "/cocina/catalogo" },
+    { id: "recetas", href: "/cocina/recetario" },
+    { id: "operacion", href: "/cocina/inventario" },
+  ],
+);
+ok(
   "Crear un plato conserva el ancla del guía",
   GRUPOS_HOME.flatMap((g) => g.accesos).find((a) => a.id === "plato")?.dataGuia,
   "guia-plato",
@@ -238,6 +247,7 @@ ok("cada bloque tiene asa", home.includes("data-bloque-id={bloque.id}"), true);
 ok("el asa usa el icono de agarre", home.includes("<GripIcon"), true);
 ok("Para hoy ya no está en el Home", hoy.includes("Para hoy"), false);
 ok("el Home no pinta las pastillas a mano", home.includes("guia-plato"), false);
+ok("el Home usa el href del grupo como enlace del subtítulo", home.includes("href={grupo.href}"), true);
 
 if (fallos) {
   console.error(`\n${fallos} caso(s) fallaron.`);

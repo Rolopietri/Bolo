@@ -32,7 +32,7 @@ const modulos: MenuItem[] = [
 export default function PresupuestosHub() {
   return (
     <>
-      <Header subtitle="Presupuestos" />
+      <Header subtitle="Presupuestos" subtitleHref="/presupuestos" />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <section className="mb-8">
           <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">

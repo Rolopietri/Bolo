@@ -5,7 +5,7 @@ import { InventarioClient } from "./InventarioClient";
 export default function InventarioPage() {
   return (
     <>
-      <Header subtitle="Inventario de alquiler" />
+      <Header subtitle="Inventario de alquiler" subtitleHref="/presupuestos/inventario" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <section className="mb-8 flex items-end justify-between gap-4 flex-wrap">
           <div>

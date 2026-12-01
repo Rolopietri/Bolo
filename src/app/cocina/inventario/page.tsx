@@ -1,15 +1,15 @@
 import { Header } from "@/components/Header";
-import Link from "next/link";
 import { funcionActiva } from "@/lib/modulos.mjs";
 import { MenuLista, type MenuItem } from "@/components/MenuLista";
 import { CalendarIcon, CartIcon, ReceiptIcon, ClipboardIcon } from "@/components/icons";
 import { InventarioVacio } from "./InventarioVacio";
+import { CabeceraPagina } from "../_CabeceraPagina";
 
 const PLANES: MenuItem = {
   href: "/cocina/inventario/planes",
   label: "Planes de producción",
   Icon: CalendarIcon,
-  desc: "Reserva stock por adelantado para producciones planificadas (eventos, batches).",
+  desc: "Reserva ingredientes para una producción planificada.",
 };
 
 const SUBMODULOS: MenuItem[] = [
@@ -17,19 +17,19 @@ const SUBMODULOS: MenuItem[] = [
     href: "/cocina/compras",
     label: "Compras",
     Icon: CartIcon,
-    desc: "Registrar pedidos recibidos — actualiza stock y precio del insumo automáticamente.",
+    desc: "Registra lo que llega. El stock y el precio se actualizan solos.",
   },
   {
     href: "/cocina/ventas",
     label: "Ventas",
     Icon: ReceiptIcon,
-    desc: "Regístralas a mano o impórtalas desde el POS — descuenta stock automáticamente.",
+    desc: "Anota los platos del día o sube el cierre del POS. El stock se descuenta solo.",
   },
   {
     href: "/cocina/pedido",
     label: "Pedido sugerido",
     Icon: ClipboardIcon,
-    desc: "Qué comprar según el stock y el mínimo. Lo revisas y lo registras como compra. También por raciones.",
+    desc: "Qué comprar o procesar, según el stock y lo que vendes.",
   },
 ];
 
@@ -39,29 +39,16 @@ export default function InventarioHubPage() {
   const modulos = planes ? [PLANES, ...SUBMODULOS] : SUBMODULOS;
   return (
     <>
-      <Header subtitle={planes ? "Producción, Compras y Ventas" : "Compras, Ventas y Pedidos"} />
+      <Header subtitle="Operación" subtitleHref="/cocina/inventario" />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
-        <section className="mb-8 flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">
-              Cocina
-            </p>
-            <h1 className="mt-2 font-cinzel text-2xl sm:text-3xl tracking-[0.12em] uppercase text-cacao">
-              {planes ? "Producción, Compras y Ventas" : "Compras, Ventas y Pedidos"}
-            </h1>
-            <p className="mt-3 font-serif italic text-cacao-soft max-w-2xl">
-              {planes
-                ? "Centro de operaciones: planes de producción, registro de compras y ventas, y el pedido sugerido. Lo que mueve el inventario que ves en Insumos e Inventario."
-                : "Registra compras y ventas y consulta el pedido sugerido. Lo que mueve el inventario que ves en Insumos e Inventario."}
-            </p>
-          </div>
-          <Link
-            href="/cocina"
-            className="text-xs uppercase tracking-widest text-cacao-soft hover:text-cacao"
-          >
-            ← Cocina
-          </Link>
-        </section>
+        <CabeceraPagina
+          titulo="Operación"
+          descripcion={
+            planes
+              ? "Planes, compras, ventas y lo que conviene pedir."
+              : "Compras, ventas y lo que conviene pedir."
+          }
+        />
         <InventarioVacio />
         <MenuLista items={modulos} />
       </main>

@@ -6,6 +6,7 @@ import {
   guardarHorarioNegocio,
   type HorarioNegocio,
 } from "@/lib/data/negocio";
+import { guardarMiPerfil, leerEstadoPerfil } from "@/lib/data/perfil";
 import { useJornada } from "@/components/JornadaProvider";
 
 function campoHora(v: string): string | null {
@@ -36,6 +37,7 @@ export function NegocioForm() {
   const [ok, setOk] = useState(false);
   const [disponible, setDisponible] = useState(true);
   const [nombre, setNombre] = useState("");
+  const [nombrePersona, setNombrePersona] = useState("");
   const [apertura, setApertura] = useState("");
   const [cierre, setCierre] = useState("");
   const [nota, setNota] = useState("");
@@ -56,6 +58,13 @@ export function NegocioForm() {
         setZona(h.zonaHoraria);
         setTasaPred(h.tasaPredeterminada ?? "usd_bs");
         setDisponible(h.horarioDisponible);
+        try {
+          const perfil = await leerEstadoPerfil();
+          if (cancel) return;
+          setNombrePersona(perfil.nombrePersona ?? "");
+        } catch {
+          // el nombre de la persona es opcional en esta pantalla si no se pudo leer
+        }
       } catch (e) {
         if (cancel) return;
         const msg = e instanceof Error ? e.message : "";
@@ -83,6 +92,10 @@ export function NegocioForm() {
         setError("El nombre del negocio no puede quedar vacío.");
         return;
       }
+      if (!nombrePersona.trim()) {
+        setError("El nombre de quien maneja la cuenta no puede quedar vacío.");
+        return;
+      }
       const hA = campoHora(apertura);
       const hC = campoHora(cierre);
       if ((hA && !hC) || (!hA && hC)) {
@@ -100,6 +113,7 @@ export function NegocioForm() {
         jornadaHorarioNota: nota,
         tasaPredeterminada: tasaPred,
       });
+      await guardarMiPerfil({ nombrePersona, nombreNegocio: nombre });
       await recargar();
       setOk(true);
     } catch (e) {
@@ -139,6 +153,22 @@ export function NegocioForm() {
           autoComplete="organization"
           required
         />
+      </div>
+      <div>
+        <label htmlFor="persona-nombre" className="block text-sm font-medium text-cacao">
+          Nombre de quien maneja la cuenta
+        </label>
+        <input
+          id="persona-nombre"
+          value={nombrePersona}
+          onChange={(e) => setNombrePersona(e.target.value)}
+          className="mt-1 w-full rounded-lg border border-marfil bg-white px-3 py-2 text-cacao"
+          autoComplete="name"
+          required
+        />
+        <p className="mt-1 text-xs text-cacao-mute">
+          Así te saluda Bolo en la cocina.
+        </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>

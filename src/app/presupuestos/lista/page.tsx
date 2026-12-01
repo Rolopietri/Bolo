@@ -5,7 +5,7 @@ import { PresupuestosList } from "../PresupuestosList";
 export default function PresupuestosListaPage() {
   return (
     <>
-      <Header subtitle="Presupuestos" />
+      <Header subtitle="Presupuestos" subtitleHref="/presupuestos" />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <section className="mb-8 flex items-end justify-between gap-4 flex-wrap">
           <div>

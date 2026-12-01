@@ -158,7 +158,7 @@ function ProtocoloCard({
 export default function ComoTrabajamosPage() {
   return (
     <>
-      <Header subtitle="Cómo Trabajamos" />
+      <Header subtitle="Cómo Trabajamos" subtitleHref="/como-trabajamos" />
       <main className="flex-1 mx-auto w-full max-w-3xl px-5 py-10">
         <section className="mb-10 text-center">
           <h1 className="font-display text-2xl sm:text-3xl tracking-[0.2em] uppercase text-cacao">

@@ -1,9 +1,9 @@
 import { Header } from "@/components/Header";
-import Link from "next/link";
 import { InsumosTabs, type Vista } from "./InsumosTabs";
 import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
 import { AvisosInventario } from "./AvisosInventario";
+import { CabeceraPagina } from "../_CabeceraPagina";
 
 const VISTAS: Vista[] = ["catalogo", "panel", "uso", "alertas", "mermas", "auditoria"];
 
@@ -23,27 +23,13 @@ export default async function InsumosPage({
       : (VISTAS.find((v) => v === vistaPedida) ?? "catalogo");
   return (
     <>
-      <Header subtitle="Inventario" />
+      <Header subtitle="Inventario" subtitleHref="/cocina/catalogo" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
-        <section className="mb-8 flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">
-              Cocina
-            </p>
-            <h1 className="mt-2 font-cinzel text-2xl sm:text-3xl tracking-[0.12em] uppercase text-cacao">
-              Inventario
-            </h1>
-            <p className="mt-3 font-serif italic text-cacao-soft">
-              Cómo estás y qué hacer con cada insumo.
-            </p>
-          </div>
-          <Link
-            href="/cocina/catalogo"
-            className="text-xs uppercase tracking-widest text-cacao-soft hover:text-cacao"
-          >
-            ← Insumos e Inventario
-          </Link>
-        </section>
+        <CabeceraPagina
+          area="inventario"
+          titulo="Inventario"
+          descripcion="Stock, precios y alertas. El Panel muestra lo que está en uso hoy."
+        />
         <PasosCocina actual={2} className="mb-8" />
         <AvisosInventario />
         <InsumosTabs vistaInicial={vistaInicial} insumoInicial={insumoInicial} />

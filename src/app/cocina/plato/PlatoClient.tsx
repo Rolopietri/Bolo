@@ -88,7 +88,7 @@ const SEMAFORO: Record<
   },
 };
 
-export function PlatoClient() {
+export function PlatoClient({ ocultarTitulo = false }: { ocultarTitulo?: boolean } = {}) {
   const [insumos, setInsumos] = useState<Insumo[]>([]);
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [cfg, setCfg] = useState<CocinaConfig | null>(null);
@@ -370,13 +370,14 @@ export function PlatoClient() {
   // ── Formulario ────────────────────────────────────────────────────
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="font-cinzel text-3xl text-cacao">Crear un plato</h1>
-        <p className="mt-1 text-cacao-soft">
-          Escribe qué lleva. bolo saca el costo real y te dice a qué precio
-          venderlo para ganar.
-        </p>
-      </header>
+      {ocultarTitulo ? null : (
+        <header>
+          <h1 className="font-cinzel text-3xl text-cacao">Crear un plato</h1>
+          <p className="mt-1 text-cacao-soft">
+            Escribe qué lleva. Bolo saca el costo y te sugiere el precio de venta.
+          </p>
+        </header>
+      )}
 
       {/* Nombre + porciones */}
       <div className="rounded-2xl bg-white ring-1 ring-marfil p-4 shadow-sm space-y-3">

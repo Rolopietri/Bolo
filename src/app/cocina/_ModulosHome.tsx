@@ -22,6 +22,7 @@ import { moverId } from "@/lib/orden-pastillas.mjs";
 type Grupo = {
   id: string;
   titulo: string;
+  href: string;
   accesos: { id: string; href: string; label: string; dataGuia?: string }[];
 };
 

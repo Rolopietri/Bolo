@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default function CocinaHub() {
   return (
     <>
-      <Header subtitle="Hoy" />
+      <Header subtitle="Hoy" subtitleHref="/cocina" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:py-10">
         <HomeCocina modulos={process.env.BOLO_MODULOS} />
       </main>

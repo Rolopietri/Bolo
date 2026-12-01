@@ -5,7 +5,7 @@ import { ContratistasClient } from "./ContratistasClient";
 export default function ContratistasPage() {
   return (
     <>
-      <Header subtitle="Contratistas" />
+      <Header subtitle="Contratistas" subtitleHref="/presupuestos/contratistas" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-10">
         <section className="mb-8 flex items-end justify-between gap-4 flex-wrap">
           <div>
