@@ -9,7 +9,7 @@ export default async function EventoDetailPage({
   const { id } = await params;
   return (
     <>
-      <Header subtitle="Evento" />
+      <Header subtitle="Evento" subtitleHref="/eventos" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-5 py-8">
         <EventoDetailClient id={id} />
       </main>

@@ -1,4 +1,5 @@
 import { stockLibre } from "@/lib/types";
+import { fraseBienvenida, momentoSaludo, ZONA_BIENVENIDA } from "@/lib/bienvenida.mjs";
 
 /**
  * Cómo se arma «Hoy». No hay una tabla de pasos completados: cada fila sale
@@ -75,20 +76,13 @@ export type AlertaStock = {
   clase: "agotado" | "bajo";
 };
 
-const ZONA = "America/Caracas";
+const ZONA = ZONA_BIENVENIDA;
 
 export function saludoDelDia(ahora = new Date()): string {
-  const hora = Number(
-    new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      hourCycle: "h23",
-      timeZone: ZONA,
-    }).format(ahora),
-  );
-  if (hora < 12) return "Buenos días";
-  if (hora < 19) return "Buenas tardes";
-  return "Buenas noches";
+  return momentoSaludo(ahora).saludo;
 }
+
+export { fraseBienvenida };
 
 export function fechaHoyLegible(ahora = new Date()): string {
   const texto = new Intl.DateTimeFormat("es-VE", {
@@ -100,21 +94,8 @@ export function fechaHoyLegible(ahora = new Date()): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** Nombre para el saludo: persona del negocio, si no el de la sesión. */
-export function nombreVisible(opts: {
-  persona?: string | null;
-  metadata?: unknown;
-}): string | null {
-  const persona = opts.persona?.trim();
-  if (persona) return persona;
-  if (!opts.metadata || typeof opts.metadata !== "object") return null;
-  const meta = opts.metadata as Record<string, unknown>;
-  for (const clave of ["nombre", "name", "full_name"]) {
-    const valor = meta[clave];
-    if (typeof valor === "string" && valor.trim()) return valor.trim();
-  }
-  return null;
-}
+export { nombreVisible } from "@/lib/perfil";
+
 
 function cantidad(valor: number, uno: string, varios: string): string {
   const txt = valor.toLocaleString("es-VE");

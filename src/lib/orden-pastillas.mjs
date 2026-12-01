@@ -25,18 +25,20 @@ import { funcionActiva } from "./modulos.mjs";
  * @typedef {Object} GrupoHome
  * @property {string} id
  * @property {string} titulo
+ * @property {string} href  página intermedia del área
  * @property {AccesoHome[]} accesos
  */
 
 /**
  * Catálogo en el orden por defecto. Las pastillas con `funcion` solo se ven
  * si ese id está en BOLO_MODULOS.
- * @type {readonly { id: string, titulo: string, accesos: readonly AccesoHome[] }[]}
+ * @type {readonly { id: string, titulo: string, href: string, accesos: readonly AccesoHome[] }[]}
  */
 export const GRUPOS_HOME = [
   {
     id: "inventario",
     titulo: "Inventario",
+    href: "/cocina/catalogo",
     accesos: [
       { id: "stock", href: "/cocina/insumos", label: "Inventario", dataGuia: "accion-stock" },
       { id: "uso", href: "/cocina/insumos?vista=uso", label: "Uso diario" },
@@ -47,6 +49,7 @@ export const GRUPOS_HOME = [
   {
     id: "recetas",
     titulo: "Recetas",
+    href: "/cocina/recetario",
     accesos: [
       { id: "recetas", href: "/cocina/recetas", label: "Recetas" },
       { id: "costeo", href: "/cocina/costeo", label: "Costeo" },
@@ -57,6 +60,7 @@ export const GRUPOS_HOME = [
   {
     id: "operacion",
     titulo: "Operación",
+    href: "/cocina/inventario",
     accesos: [
       { id: "compras", href: "/cocina/compras", label: "Compras" },
       { id: "ventas", href: "/cocina/ventas", label: "Ventas" },
@@ -196,7 +200,7 @@ export function gruposOrdenados(modulos, ordenGuardado) {
       if (usados.has(acceso.id)) continue;
       ordenados.push(acceso);
     }
-    return { id: grupo.id, titulo: grupo.titulo, accesos: ordenados };
+    return { id: grupo.id, titulo: grupo.titulo, href: grupo.href, accesos: ordenados };
   }).filter((grupo) => grupo.accesos.length > 0);
   return armados;
 }

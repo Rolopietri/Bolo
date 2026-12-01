@@ -6,10 +6,10 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   checklistHoy,
   fechaHoyLegible,
+  fraseBienvenida,
   introHoy,
   nombreVisible,
   resumirStock,
-  saludoDelDia,
   tituloChecklist,
   type ConteosHoy,
   type InsumoHoy,
@@ -198,7 +198,7 @@ export function useCocinaHoy() {
     };
   }, [intento]);
 
-  const saludo = saludoDelDia();
+  const saludo = fraseBienvenida(nombre);
   const fecha = fechaHoyLegible();
   const items = carga
     ? checklistHoy(carga.conteos)

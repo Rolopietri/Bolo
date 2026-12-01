@@ -110,7 +110,7 @@ function PersonaCard({
 export default function LaQuintaPage() {
   return (
     <>
-      <Header subtitle="La Quinta" />
+      <Header subtitle="La Quinta" subtitleHref="/la-quinta" />
       <main className="flex-1 mx-auto w-full max-w-3xl px-5 py-10 space-y-8">
         <section className="text-center">
           <Image

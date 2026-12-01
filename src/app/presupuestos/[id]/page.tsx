@@ -9,7 +9,7 @@ export default async function PresupuestoDetailPage({
   const { id } = await params;
   return (
     <>
-      <Header subtitle="Presupuesto" />
+      <Header subtitle="Presupuesto" subtitleHref="/presupuestos" />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <PresupuestoDetail id={id} />
       </main>

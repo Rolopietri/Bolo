@@ -19,9 +19,9 @@ export type Vista = "catalogo" | "panel" | "uso" | "alertas" | "mermas" | "audit
 type VistaGeneral = "uso" | "mermas" | "auditoria";
 
 const TITULOS: Record<VistaGeneral, string> = {
-  uso: "Uso diario de todos los insumos",
-  mermas: "Pérdidas de todos los insumos",
-  auditoria: "Cambios de stock de todos los insumos",
+  uso: "Uso diario",
+  mermas: "Pérdidas",
+  auditoria: "Cambios de stock",
 };
 
 export function InsumosTabs({

@@ -5,7 +5,7 @@ import { ServiciosClient } from "./ServiciosClient";
 export default function CatalogoServiciosPage() {
   return (
     <>
-      <Header subtitle="Catálogo de servicios" />
+      <Header subtitle="Catálogo de servicios" subtitleHref="/presupuestos/catalogo" />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <section className="mb-8 flex items-end justify-between gap-4 flex-wrap">
           <div>

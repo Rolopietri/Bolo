@@ -10,7 +10,7 @@ export default async function RecetaDetailPage({
   const { id } = await params;
   return (
     <>
-      <Header subtitle="Receta" />
+      <Header subtitle="Recetas" subtitleHref="/cocina/recetas" />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
         <RecetaDetail
           id={id}

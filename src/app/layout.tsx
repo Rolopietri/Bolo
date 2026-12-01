@@ -3,6 +3,7 @@ import "./globals.css";
 import { AsistentePlataforma } from "./_AsistentePlataforma";
 import { AlertaCierreJornada } from "@/components/AlertaCierreJornada";
 import { JornadaProvider } from "@/components/JornadaProvider";
+import { CompletarPerfil } from "@/components/CompletarPerfil";
 
 export const metadata: Metadata = {
   title: "bolo",
@@ -39,6 +40,7 @@ export default function RootLayout({
         />
         <JornadaProvider>
         {children}
+        <CompletarPerfil />
         <AlertaCierreJornada />
         <AsistentePlataforma />
         </JornadaProvider>

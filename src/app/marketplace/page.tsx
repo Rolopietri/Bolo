@@ -5,7 +5,7 @@ import { MarketplaceClient } from "./MarketplaceClient";
 export default function MarketplacePage() {
   return (
     <>
-      <Header subtitle="Mercado" />
+      <Header subtitle="Mercado" subtitleHref="/marketplace" />
       <main className="flex-1 mx-auto w-full max-w-3xl px-5 py-8">
         <div className="mb-5">
           <Link

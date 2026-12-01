@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { GripIcon } from "@/components/icons";
+import { ChevronIcon, GripIcon } from "@/components/icons";
 import { ErrorCarga } from "@/components/ErrorCarga";
 import {
   guardarOrdenPastillas,
@@ -487,7 +488,17 @@ export function HomeCocina({ modulos }: { modulos?: string }) {
     if (!grupo) return null;
     return (
       <section className="rounded-3xl bg-marfil-soft px-5 py-5 sm:px-6">
-        {editando ? null : <h3 className="font-cinzel text-xl text-cacao">{grupo.titulo}</h3>}
+        {editando ? null : (
+          <h3 className="font-cinzel text-xl text-cacao">
+            <Link
+              href={grupo.href}
+              className="inline-flex items-center gap-1.5 hover:text-terracotta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta rounded-sm"
+            >
+              {grupo.titulo}
+              <ChevronIcon className="size-4 text-terracotta" />
+            </Link>
+          </h3>
+        )}
         <GrupoPastillas
           grupo={grupo}
           editando={editando}
@@ -513,7 +524,6 @@ export function HomeCocina({ modulos }: { modulos?: string }) {
           <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">Hoy</p>
           <h1 className="mt-2 text-balance font-cinzel text-3xl text-cacao sm:text-4xl" suppressHydrationWarning>
             {hoy.saludo}
-            {hoy.nombre ? `, ${hoy.nombre}` : ""}
           </h1>
           <p className="mt-2 max-w-xl text-cacao-soft" suppressHydrationWarning>
             {hoy.fecha} · Esto es lo que conviene atender en la cocina.

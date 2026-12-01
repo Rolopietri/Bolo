@@ -1,24 +1,20 @@
 import { Header } from "@/components/Header";
 import { funcionActiva } from "@/lib/modulos.mjs";
 import { RecetaForm } from "../RecetaForm";
+import { CabeceraPagina } from "../../_CabeceraPagina";
 
 export default function NuevaRecetaPage() {
   return (
     <>
-      <Header subtitle="Nueva receta" />
+      <Header subtitle="Nueva receta" subtitleHref="/cocina/recetas/nuevo" />
       <main className="flex-1 mx-auto w-full max-w-4xl px-5 py-10">
-        <section className="mb-8">
-          <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">
-            Recetario
-          </p>
-          <h1 className="mt-2 font-cinzel text-2xl sm:text-3xl tracking-[0.12em] uppercase text-cacao">
-            Nueva receta
-          </h1>
-          <p className="mt-3 font-serif italic text-cacao-soft">
-            Selecciona ingredientes del catálogo, define las cantidades, y el
-            costo se calcula automáticamente.
-          </p>
-        </section>
+        <CabeceraPagina
+          area="recetas"
+          titulo="Nueva receta"
+          descripcion="Elige ingredientes y cantidades. El costo se calcula solo."
+          atrasHref="/cocina/recetas"
+          atrasLabel="← Recetas"
+        />
         <RecetaForm
           planesActivos={funcionActiva("planes", process.env.BOLO_MODULOS)}
         />

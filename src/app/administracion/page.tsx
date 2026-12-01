@@ -10,7 +10,7 @@ export default async function AdministracionPage({
   const inicial = typeof seccion === "string" ? seccion : null;
   return (
     <>
-      <Header subtitle="Administración" />
+      <Header subtitle="Administración" subtitleHref="/administracion" />
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-6 sm:px-5 sm:py-8">
         <AdministracionClient seccionInicial={inicial} />
       </main>
