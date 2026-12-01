@@ -3,16 +3,19 @@
 // Inventario como una sola pantalla: arriba "¿cómo estoy?" (tablero) y abajo
 // "¿qué hago?" (la lista de insumos). Lo de cada insumo vive en su Detalle; las
 // vistas de todos los insumos (uso diario, pérdidas, cambios) se abren desde
-// "Más" y vuelven con "← Volver al inventario". La vista abierta se refleja en
+// "Más" y vuelven con "← Volver al inventario". Arriba, dos pestañas: «Insumos»
+// (el inventario de siempre, la predeterminada) y «Panel» (el tablero de lo que
+// está listo en la estación, ?vista=panel). La vista abierta se refleja en
 // ?vista= para que los enlaces viejos sigan funcionando.
 import { useState } from "react";
 import { InsumosClient } from "./InsumosClient";
 import { MermasClient } from "./MermasClient";
 import { AuditoriaClient } from "./AuditoriaClient";
 import { UsoDiarioClient } from "./UsoDiarioClient";
+import { EnUsoClient } from "./EnUsoClient";
 
 /** "alertas" ya no es una vista aparte: abre la lista filtrada en "Para pedir". */
-export type Vista = "catalogo" | "uso" | "alertas" | "mermas" | "auditoria";
+export type Vista = "catalogo" | "panel" | "uso" | "alertas" | "mermas" | "auditoria";
 type VistaGeneral = "uso" | "mermas" | "auditoria";
 
 const TITULOS: Record<VistaGeneral, string> = {
@@ -31,7 +34,7 @@ export function InsumosTabs({
 }) {
   const [vista, setVista] = useState<Vista>(vistaInicial === "alertas" ? "catalogo" : vistaInicial);
 
-  function ir(v: "catalogo" | VistaGeneral) {
+  function ir(v: "catalogo" | "panel" | VistaGeneral) {
     setVista(v);
     try {
       const url = new URL(window.location.href);
@@ -67,11 +70,41 @@ export function InsumosTabs({
     );
   }
 
+  const pestanas: { id: "catalogo" | "panel"; label: string }[] = [
+    { id: "catalogo", label: "Insumos" },
+    { id: "panel", label: "Panel" },
+  ];
+
   return (
-    <InsumosClient
-      insumoInicial={vistaInicial === "catalogo" ? insumoInicial : null}
-      filtroInicial={vistaInicial === "alertas" ? "pedir" : null}
-      onVerGeneral={ir}
-    />
+    <div className="space-y-5">
+      <div role="tablist" aria-label="Insumos" className="flex gap-6 border-b border-marfil">
+        {pestanas.map((p) => {
+          const activa = vista === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={activa}
+              onClick={() => ir(p.id)}
+              className={`-mb-px min-h-[40px] border-b-2 px-0.5 text-xs font-bold uppercase tracking-widest ${
+                activa ? "border-cacao text-cacao" : "border-transparent text-cacao-soft hover:text-cacao"
+              }`}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+      {vista === "panel" ? (
+        <EnUsoClient />
+      ) : (
+        <InsumosClient
+          insumoInicial={vistaInicial === "catalogo" ? insumoInicial : null}
+          filtroInicial={vistaInicial === "alertas" ? "pedir" : null}
+          onVerGeneral={ir}
+        />
+      )}
+    </div>
   );
 }

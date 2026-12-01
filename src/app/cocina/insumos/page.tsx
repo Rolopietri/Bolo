@@ -5,7 +5,7 @@ import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
 import { AvisosInventario } from "./AvisosInventario";
 
-const VISTAS: Vista[] = ["catalogo", "uso", "alertas", "mermas", "auditoria"];
+const VISTAS: Vista[] = ["catalogo", "panel", "uso", "alertas", "mermas", "auditoria"];
 
 export default async function InsumosPage({
   searchParams,
@@ -15,10 +15,12 @@ export default async function InsumosPage({
   const { vista, insumo } = await searchParams;
   const insumoInicial = typeof insumo === "string" ? insumo : undefined;
   // ?insumo= abre su ficha en el catálogo; con ?vista=uso, su uso diario.
+  // ?vista=en-uso es el nombre viejo de la pestaña Panel.
+  const vistaPedida = vista === "en-uso" ? "panel" : vista;
   const vistaInicial =
-    insumoInicial && vista !== "uso"
+    insumoInicial && vistaPedida !== "uso"
       ? "catalogo"
-      : (VISTAS.find((v) => v === vista) ?? "catalogo");
+      : (VISTAS.find((v) => v === vistaPedida) ?? "catalogo");
   return (
     <>
       <Header subtitle="Inventario" />

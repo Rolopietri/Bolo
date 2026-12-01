@@ -148,7 +148,7 @@ function Segmentado({ valor, onCambio }: { valor: Vista; onCambio: (v: Vista) =>
     { id: "categorias", label: "Por categorías" },
   ];
   return (
-    <div role="group" aria-label="Vista de en uso" className="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-marfil-soft p-0.5 ring-1 ring-marfil">
+    <div role="group" aria-label="Vista del panel" className="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-marfil-soft p-0.5 ring-1 ring-marfil">
       {opciones.map((o) => {
         const activo = valor === o.id;
         return (
@@ -278,11 +278,7 @@ export function EnUsoClient() {
         <>
           <Flujo conSub={origen.subrecetas.length > 0 && vista === "completo"} conDirecto={origen.directo.length > 0 && vista === "completo"} />
           <section className="flex flex-col gap-3 rounded-2xl border border-marfil bg-white p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-cacao-mute">Listos</div>
-                <h2 className="font-cinzel text-xl leading-tight text-cacao">En uso</h2>
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Segmentado valor={vista} onCambio={setVista} />
             </div>
 
