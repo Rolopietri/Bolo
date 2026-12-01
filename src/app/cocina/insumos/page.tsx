@@ -5,7 +5,7 @@ import { PasoSiguiente } from "../_PasoSiguiente";
 import { PasosCocina } from "../_PasosCocina";
 import { AvisosInventario } from "./AvisosInventario";
 
-const VISTAS: Vista[] = ["catalogo", "uso", "alertas", "mermas", "auditoria"];
+const VISTAS: Vista[] = ["catalogo", "en-uso", "uso", "alertas", "mermas", "auditoria"];
 
 export default async function InsumosPage({
   searchParams,

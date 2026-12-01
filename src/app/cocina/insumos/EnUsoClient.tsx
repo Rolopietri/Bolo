@@ -278,11 +278,7 @@ export function EnUsoClient() {
         <>
           <Flujo conSub={origen.subrecetas.length > 0 && vista === "completo"} conDirecto={origen.directo.length > 0 && vista === "completo"} />
           <section className="flex flex-col gap-3 rounded-2xl border border-marfil bg-white p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-cacao-mute">Listos</div>
-                <h2 className="font-cinzel text-xl leading-tight text-cacao">En uso</h2>
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Segmentado valor={vista} onCambio={setVista} />
             </div>
 
