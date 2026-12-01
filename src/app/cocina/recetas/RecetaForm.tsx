@@ -23,6 +23,7 @@ import {
   costoPorUnidadSubreceta,
 } from "@/lib/data/recetas";
 import { listInsumos } from "@/lib/data/cocina";
+import { costoUnitarioInsumo, mermaDeCosto } from "@/lib/costeo-receta";
 import { getCocinaConfig } from "@/lib/data/cocinaConfig";
 import { listCategoriasProducto, createCategoriaProducto, type CategoriaProducto } from "@/lib/data/categorias";
 import { extractError } from "@/lib/data/error";
@@ -33,8 +34,6 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { ErrorCarga } from "@/components/ErrorCarga";
 import {
   convertirParaCosto,
-  areCompatible,
-  dimension,
   ordenarPorCantidadDesc,
   unidadesEnUso,
   precioLegible,
@@ -422,12 +421,14 @@ export function RecetaForm({
       const cant = Number(l.cantidad) || 0;
       if (l.insumoId) {
         const ins = insumosMap.get(l.insumoId);
-        if (ins && ins.precioBaseUsd !== null) {
+        const unit = ins ? costoUnitarioInsumo(ins) : null;
+        if (ins && unit != null) {
           // Convertimos la cantidad declarada en la receta a la unidad base
-          // del insumo antes de multiplicar por el precio.
+          // del insumo antes de multiplicar por su costo (con la merma de
+          // preparación si se prepara antes de usarlo).
           const conv = convertirParaCosto(cant, l.unidad, ins.unidadBase);
           const cantBase = conv?.resultado ?? cant;
-          total += cantBase * ins.precioBaseUsd;
+          total += cantBase * unit;
           return;
         }
       }
@@ -1076,21 +1077,20 @@ export function RecetaForm({
                 compatibles: boolean;
               } | null = null;
 
-              if (ins && ins.precioBaseUsd !== null) {
+              const unitIns = ins ? costoUnitarioInsumo(ins) : null;
+              if (ins && unitIns != null) {
                 const conv = convertirParaCosto(
                   cant,
                   l.unidad,
                   ins.unidadBase,
                 );
                 const cantBase = conv?.resultado ?? cant;
-                sub = cantBase * ins.precioBaseUsd;
+                sub = cantBase * unitIns;
                 conversionInfo = {
                   cantidadConvertida: cantBase,
                   unidadDestino: ins.unidadBase,
-                  compatibles:
-                    l.unidad === ins.unidadBase ||
-                    areCompatible(l.unidad, ins.unidadBase) ||
-                    !conv?.usoFallback, // misma unidad textual cae acá
+                  // Misma unidad escrita o convertible (g↔kg, ml↔L).
+                  compatibles: !conv?.usoFallback,
                 };
               } else if (subR && subUnitPrice > 0) {
                 const unidadDest = subR.rendimientoUnidad ?? l.unidad;
@@ -1100,10 +1100,7 @@ export function RecetaForm({
                 conversionInfo = {
                   cantidadConvertida: cantBase,
                   unidadDestino: unidadDest,
-                  compatibles:
-                    l.unidad === unidadDest ||
-                    areCompatible(l.unidad, unidadDest) ||
-                    !conv?.usoFallback,
+                  compatibles: !conv?.usoFallback,
                 };
               } else if (manual > 0) {
                 sub = cant * manual;
@@ -1121,9 +1118,9 @@ export function RecetaForm({
                 cant > 0 &&
                 l.unidad &&
                 l.unidad.trim() !== conversionInfo.unidadDestino.trim() &&
-                !conversionInfo.compatibles &&
-                dimension(l.unidad) !== "desconocida" &&
-                dimension(conversionInfo.unidadDestino) !== "desconocida";
+                // Antes solo avisaba si las DOS unidades eran conocidas: «2 taza»
+                // de un insumo en g se costeaba como 2 g sin ningún aviso.
+                !conversionInfo.compatibles;
 
               // Aviso de "raciones por venta": si esta línea usa una subreceta
               // con plan de producción, cuánto baja su plan cada vez que se
@@ -1272,6 +1269,14 @@ export function RecetaForm({
                       {sub > 0 ? fmtUsd(sub) : "—"}
                     </div>
                   </div>
+                  {ins && unitIns != null && mermaDeCosto(ins) != null && cant > 0 && (
+                    <div className="text-[11px] text-cacao-soft italic font-serif pl-1">
+                      Con merma de preparación {fmtPorc(mermaDeCosto(ins) as number)}:{" "}
+                      {fmtUsd(precioLegible(ins.precioBaseUsd as number, ins.unidadBase).precio)} crudo →{" "}
+                      {fmtUsd(precioLegible(unitIns, ins.unidadBase).precio)} listo /{" "}
+                      {precioLegible(unitIns, ins.unidadBase).unidad}
+                    </div>
+                  )}
                   {/* Feedback de conversión: equivalencia o warning */}
                   {mostrarEquivalencia && conversionInfo && (
                     <div className="text-[11px] text-cacao-soft italic font-serif pl-1">

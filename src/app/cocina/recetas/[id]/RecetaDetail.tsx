@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Receta, Insumo, CocinaConfig } from "@/lib/types";
-import { calcRentabilidad, categoriaRecetaLabel } from "@/lib/types";
+import { calcRentabilidad, categoriaRecetaLabel, precioConIva } from "@/lib/types";
 import {
   getReceta,
   deleteReceta,
@@ -19,6 +19,12 @@ import {
 import { listInsumos } from "@/lib/data/cocina";
 import { getCocinaConfig } from "@/lib/data/cocinaConfig";
 import { ordenarPorCantidadDesc } from "@/lib/units";
+import {
+  enlaceCambiarCosteo,
+  opcionesFoodCost,
+  probarFoodCost,
+} from "@/lib/costeo-receta";
+import { EnlaceVolver } from "@/components/EnlaceVolver";
 import { RecetaForm } from "../RecetaForm";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { extractError } from "@/lib/data/error";
@@ -47,6 +53,8 @@ export function RecetaDetail({
   const [confirmDel, setConfirmDel] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [togglingActivo, setTogglingActivo] = useState(false);
+  /** Food cost que se está probando (null = el objetivo). No se guarda. */
+  const [fcPrueba, setFcPrueba] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -184,365 +192,237 @@ export function RecetaDetail({
   }
 
   const { total, porPorcion, lineas } = calcularCostoReceta(receta, insumos, allRecetas);
-  const margen =
-    receta.precioSugeridoUsd && receta.precioSugeridoUsd > 0 && porPorcion > 0
-      ? ((receta.precioSugeridoUsd - porPorcion) / receta.precioSugeridoUsd) *
-        100
-      : null;
-  const rent = config
-    ? calcRentabilidad(porPorcion, receta.precioSugeridoUsd ?? null, config)
-    : null;
-  // Calculadora: sugerencias a varios food cost targets
-  const presets = [25, 30, 35, 40];
-  const sugerencias = presets.map((fc) => ({
-    fc,
-    precio: fc > 0 ? porPorcion / (fc / 100) : 0,
-  }));
+  const precio =
+    receta.precioSugeridoUsd && receta.precioSugeridoUsd > 0 ? receta.precioSugeridoUsd : null;
+  const rent = config ? calcRentabilidad(porPorcion, precio, config) : null;
+  // Calculadora: el food cost objetivo viene marcado; los demás se tocan para
+  // probar. Nada se guarda aquí: «Cambiar costeo» lleva a Costeo con ese % puesto.
+  const opciones = config ? opcionesFoodCost(config.foodCostObjetivoPorc) : [];
+  const fcElegido = fcPrueba ?? config?.foodCostObjetivoPorc ?? null;
+  const prueba =
+    config && fcElegido != null ? probarFoodCost(porPorcion, fcElegido, config) : null;
+  const tono =
+    rent?.semaforo === "verde"
+      ? "text-[#15803D]"
+      : rent?.semaforo === "amarillo"
+        ? "text-[#A16207]"
+        : rent?.semaforo === "rojo"
+          ? "text-terracotta"
+          : "text-cacao-mute";
+  const datos = [
+    receta.esSubreceta
+      ? "Sub-receta"
+      : receta.categoria
+        ? categoriaRecetaLabel(receta.categoria)
+        : null,
+    `${receta.porciones} ${receta.porciones === 1 ? "porción" : "porciones"}`,
+    receta.rendimiento && receta.rendimiento > 0
+      ? `rinde ${receta.rendimiento} ${receta.rendimientoUnidad ?? ""}`.trim()
+      : null,
+    receta.tiempoPrepMin ? `prep ${receta.tiempoPrepMin} min` : null,
+    receta.tiempoCoccionMin ? `cocción ${receta.tiempoCoccionMin} min` : null,
+    receta.temperatura || null,
+  ].filter(Boolean);
+  const textos = (
+    [
+      ["Procedimiento", receta.procedimiento],
+      ["Presentación", receta.presentacion],
+      ["Notas del chef", receta.notasChef],
+      ["Variaciones", receta.variaciones],
+    ] as [string, string | undefined][]
+  ).filter((t): t is [string, string] => !!t[1]?.trim());
+  const ordenadas = ordenarPorCantidadDesc(lineas);
+  const insumosOrd = ordenadas.filter((l) => !l.subrecetaId);
+  const subrecetasOrd = ordenadas.filter((l) => l.subrecetaId);
+  const renderLinea = (i: (typeof lineas)[number]) => (
+    <li key={i.id} className="py-1.5 flex items-baseline gap-2 text-sm">
+      <span className="flex-1 min-w-0 text-cacao">
+        {i.nombre}
+        {i.observaciones && (
+          <span className="text-xs text-cacao-mute italic"> · {i.observaciones}</span>
+        )}
+        {i.mermaPorc != null && (
+          <span className="text-[11px] text-cacao-mute"> · merma {fmtPorc(i.mermaPorc)}</span>
+        )}
+        {i.sinConversion && (
+          <span className="text-[11px] text-terracotta">
+            {" "}
+            · «{i.unidad}» no se convierte, revisa la unidad
+          </span>
+        )}
+      </span>
+      <span className="text-cacao-soft tabular-nums whitespace-nowrap">
+        {i.cantidad} {i.unidad}
+      </span>
+      <span className="w-14 text-right text-cacao-mute text-xs tabular-nums">
+        {i.costoSubtotal !== undefined && i.costoSubtotal > 0 ? fmtUsd(i.costoSubtotal) : ""}
+      </span>
+    </li>
+  );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <section>
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div className="min-w-0">
-            <p className="font-display text-[11px] tracking-[0.4em] text-cacao-soft">
-              {receta.esSubreceta
-                ? "Sub-receta"
-                : receta.categoria
-                  ? categoriaRecetaLabel(receta.categoria)
-                  : "Receta"}
-            </p>
-            <h1 className="mt-2 font-cinzel text-3xl sm:text-4xl text-cacao tracking-[0.06em]">
-              {receta.nombre}
-              {!receta.activo && (
-                <span className="align-middle ml-3 text-[11px] uppercase tracking-widest px-2 py-1 rounded-full bg-marfil-light text-cacao-soft ring-1 ring-marfil">
-                  Inactiva
-                </span>
-              )}
-            </h1>
-            {receta.perfil && (
-              <p className="mt-2 font-serif italic text-cacao-soft">
-                {receta.perfil}
-              </p>
+        <EnlaceVolver href="/cocina/recetas" label="Recetas" />
+        <div className="mt-2 flex items-start justify-between gap-3">
+          <h1 className="min-w-0 font-cinzel text-2xl sm:text-3xl text-cacao tracking-[0.06em]">
+            {receta.nombre}
+            {!receta.activo && (
+              <span className="align-middle ml-2 text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-marfil-light text-cacao-soft ring-1 ring-marfil">
+                Inactiva
+              </span>
             )}
-          </div>
-          <div className="text-right">
-            <div className="text-xs text-cacao-mute uppercase tracking-widest">
-              Costo / porción
-            </div>
-            <div className="text-2xl font-cinzel text-cacao">
-              {fmtUsd(porPorcion)}
-            </div>
-            {receta.precioSugeridoUsd && (
-              <div className="text-xs text-cacao-soft mt-1">
-                P. sugerido: {fmtUsd(receta.precioSugeridoUsd)}
-                {margen !== null && (
-                  <span
-                    className={`ml-2 ${margen >= (config?.margenVerdeMin ?? 70) ? "text-[#15803D]" : margen >= (config?.margenAmarilloMin ?? 50) ? "text-[#A16207]" : "text-terracotta"}`}
-                  >
-                    · margen {fmtPorc(margen)}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
+          </h1>
+          <a
+            href={`/api/cocina/recetas/${receta.id}/pdf`}
+            target="_blank"
+            rel="noopener"
+            title="Ficha para la cocina, sin costos"
+            className="shrink-0 rounded-lg ring-1 ring-cacao px-3 py-1.5 text-cacao hover:bg-marfil-soft text-xs font-medium"
+          >
+            PDF
+          </a>
         </div>
+        <p className="mt-1 text-xs text-cacao-soft">{datos.join(" · ")}</p>
+        {receta.perfil && (
+          <p className="mt-1 font-serif italic text-sm text-cacao-soft">{receta.perfil}</p>
+        )}
         {receta.fotoUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={receta.fotoUrl}
             alt={receta.nombre}
-            className="mt-4 w-full max-h-80 object-cover rounded-2xl ring-1 ring-marfil"
+            className="mt-3 w-full max-h-48 object-cover rounded-2xl ring-1 ring-marfil"
           />
         )}
       </section>
 
-      {/* Acciones PDF */}
-      <section className="rounded-2xl bg-white ring-1 ring-marfil p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="font-display text-xs tracking-[0.3em] uppercase text-cacao-mute">
-            Ficha técnica
-          </div>
-          <div className="text-sm text-cacao-soft mt-1 font-serif italic">
-            Descarga la receta en PDF para la cocina (sin costos visibles).
-          </div>
-        </div>
-        <a
-          href={`/api/cocina/recetas/${receta.id}/pdf`}
-          target="_blank"
-          rel="noopener"
-          className="rounded-xl bg-cacao text-white px-4 py-2 hover:bg-terracotta text-sm font-medium"
-        >
-          PDF para imprimir
-        </a>
-      </section>
-
-      {/* Meta */}
-      <section className="rounded-2xl bg-white ring-1 ring-marfil p-5 sm:p-6">
-        <h2 className="font-display text-xs tracking-[0.3em] uppercase text-cacao-mute mb-3">
-          Información
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+      {/* Costeo: lo guardado arriba; abajo, la prueba con otro food cost. */}
+      <section className="rounded-2xl bg-white ring-1 ring-marfil p-4">
+        <div className="grid grid-cols-3 gap-2">
           <div>
-            <div className="text-cacao-mute uppercase text-[10px] tracking-widest">
-              Porciones
-            </div>
-            <div className="text-cacao font-medium">{receta.porciones}</div>
+            <div className="text-[10px] uppercase tracking-widest text-cacao-mute">Costo</div>
+            <div className="font-cinzel text-xl text-cacao tabular-nums">{fmtUsd(porPorcion)}</div>
           </div>
-          {receta.rendimiento && receta.rendimiento > 0 && (
-            <div>
-              <div className="text-cacao-mute uppercase text-[10px] tracking-widest">
-                Rendimiento
+          {!receta.esSubreceta && (
+            <>
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-cacao-mute">Precio</div>
+                <div className="font-cinzel text-xl text-cacao tabular-nums">
+                  {precio != null ? fmtUsd(precio) : "—"}
+                </div>
+                {precio != null && config && (
+                  <div className="text-[10px] text-cacao-mute tabular-nums">
+                    {fmtUsd(precioConIva(precio, config.ivaPorc))} con IVA
+                  </div>
+                )}
               </div>
-              <div className="text-cacao font-medium">
-                {receta.rendimiento}{" "}
-                {receta.rendimientoUnidad ?? ""}
+              <div>
+                <div className="text-[10px] uppercase tracking-widest text-cacao-mute">Food cost</div>
+                <div className={`font-cinzel text-xl tabular-nums ${tono}`}>
+                  {rent?.foodCostPorc != null ? fmtPorc(rent.foodCostPorc) : "—"}
+                </div>
+                {rent?.margenBrutoPorc != null && (
+                  <div className={`text-[10px] tabular-nums ${tono}`}>
+                    margen {fmtPorc(rent.margenBrutoPorc)}
+                  </div>
+                )}
               </div>
-            </div>
+            </>
           )}
-          {receta.tiempoPrepMin && (
-            <div>
-              <div className="text-cacao-mute uppercase text-[10px] tracking-widest">
-                Prep
+          {receta.esSubreceta && receta.rendimiento && receta.rendimiento > 0 && (
+            <div className="col-span-2">
+              <div className="text-[10px] uppercase tracking-widest text-cacao-mute">
+                Por {receta.rendimientoUnidad || "unidad"}
               </div>
-              <div className="text-cacao font-medium">
-                {receta.tiempoPrepMin} min
+              <div className="font-cinzel text-xl text-cacao tabular-nums">
+                {fmtUsd(total / receta.rendimiento)}
               </div>
-            </div>
-          )}
-          {receta.tiempoCoccionMin && (
-            <div>
-              <div className="text-cacao-mute uppercase text-[10px] tracking-widest">
-                Cocción
-              </div>
-              <div className="text-cacao font-medium">
-                {receta.tiempoCoccionMin} min
-              </div>
-            </div>
-          )}
-          {receta.temperatura && (
-            <div>
-              <div className="text-cacao-mute uppercase text-[10px] tracking-widest">
-                Temp
-              </div>
-              <div className="text-cacao font-medium">{receta.temperatura}</div>
             </div>
           )}
         </div>
+
+        {!receta.esSubreceta && config && porPorcion > 0 && (
+          <div className="mt-3 border-t border-marfil pt-3">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Probar food cost">
+              {opciones.map((fc) => {
+                const sel = fc === fcElegido;
+                const objetivo = fc === config.foodCostObjetivoPorc;
+                return (
+                  <button
+                    key={fc}
+                    type="button"
+                    aria-pressed={sel}
+                    onClick={() => setFcPrueba(fc)}
+                    className={`rounded-full px-3 py-1 text-xs font-bold tabular-nums ring-1 ${
+                      sel ? "bg-cacao text-white ring-cacao" : "bg-white text-cacao ring-marfil hover:bg-marfil-soft"
+                    }`}
+                  >
+                    {String(fc).replace(".", ",")}%{objetivo ? " · objetivo" : ""}
+                  </button>
+                );
+              })}
+            </div>
+            {prueba && (
+              <div className="mt-2 flex items-end justify-between gap-3">
+                <p className="text-sm text-cacao leading-snug">
+                  <span className="font-cinzel text-lg tabular-nums">{fmtUsd(prueba.precio)}</span>
+                  <span className="text-xs text-cacao-mute tabular-nums">
+                    {" "}
+                    · {fmtUsd(prueba.precioConIva)} con IVA
+                  </span>
+                  <br />
+                  <span className="text-xs text-cacao-soft tabular-nums">
+                    Ganas {fmtUsd(prueba.ganancia)} por plato · margen {fmtPorc(prueba.margenBrutoPorc)}
+                    {config.gastosOperativosPorc > 0 && <> · neto {fmtPorc(prueba.margenNetoPorc)}</>}
+                  </span>
+                </p>
+                <Link
+                  href={enlaceCambiarCosteo(receta.id, prueba.foodCostPorc)}
+                  className="shrink-0 rounded-lg bg-cacao text-white px-3 py-2 text-xs font-medium hover:bg-terracotta"
+                >
+                  Cambiar costeo
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Ingredientes */}
-      <section className="rounded-2xl bg-white ring-1 ring-marfil p-5 sm:p-6">
-        <h2 className="font-display text-xs tracking-[0.3em] uppercase text-cacao-mute mb-3">
+      <section className="rounded-2xl bg-white ring-1 ring-marfil p-4">
+        <h2 className="font-display text-[10px] tracking-[0.3em] uppercase text-cacao-mute">
           Ingredientes
         </h2>
-        {(() => {
-          // Insumos ordenados por cantidad (mayor a menor); las subrecetas van
-          // aparte, en su propio grupo abajo, para no romper ese orden.
-          const ordenadas = ordenarPorCantidadDesc(lineas);
-          const insumosOrd = ordenadas.filter((l) => !l.subrecetaId);
-          const subrecetasOrd = ordenadas.filter((l) => l.subrecetaId);
-          const renderLinea = (i: (typeof lineas)[number]) => (
-            <li
-              key={i.id}
-              className="py-2 grid grid-cols-12 gap-2 items-baseline"
-            >
-              <div className="col-span-7 text-cacao">
-                {i.nombre}
-                {i.observaciones && (
-                  <span className="text-xs text-cacao-mute italic">
-                    {" "}
-                    · {i.observaciones}
-                  </span>
-                )}
-                {!i.subrecetaId && !i.insumoId ? (
-                  <span className="ml-2 text-[10px] uppercase tracking-widest text-cacao-mute">
-                    (ad-hoc)
-                  </span>
-                ) : null}
-              </div>
-              <div className="col-span-3 text-cacao-soft text-sm text-right">
-                {i.cantidad} {i.unidad}
-              </div>
-              <div className="col-span-2 text-cacao-mute text-xs text-right">
-                {i.costoSubtotal !== undefined && i.costoSubtotal > 0
-                  ? fmtUsd(i.costoSubtotal)
-                  : ""}
-              </div>
-            </li>
-          );
-          return (
-            <>
-              <ul className="divide-y divide-marfil">
-                {insumosOrd.map(renderLinea)}
-              </ul>
-              {subrecetasOrd.length > 0 && (
-                <div className="mt-4">
-                  <h3 className="font-display text-[10px] tracking-[0.3em] uppercase text-cacao-mute mb-1">
-                    Sub-recetas
-                  </h3>
-                  <ul className="divide-y divide-marfil">
-                    {subrecetasOrd.map(renderLinea)}
-                  </ul>
-                </div>
-              )}
-            </>
-          );
-        })()}
-        <div className="mt-4 border-t border-marfil pt-3 text-right space-y-1">
-          <div className="text-sm text-cacao-soft">
-            Costo total: <span className="text-cacao">{fmtUsd(total)}</span>
+        <ul className="mt-1 divide-y divide-marfil">{insumosOrd.map(renderLinea)}</ul>
+        {subrecetasOrd.length > 0 && (
+          <>
+            <h3 className="mt-3 font-display text-[10px] tracking-[0.3em] uppercase text-cacao-mute">
+              Sub-recetas
+            </h3>
+            <ul className="divide-y divide-marfil">{subrecetasOrd.map(renderLinea)}</ul>
+          </>
+        )}
+        {receta.porciones > 1 && (
+          <div className="mt-2 border-t border-marfil pt-2 text-right text-xs text-cacao-soft tabular-nums">
+            Receta completa {fmtUsd(total)} · {receta.porciones} porciones
           </div>
-          <div className="text-lg font-cinzel tracking-wide text-cacao">
-            Por porción: {fmtUsd(porPorcion)}
-          </div>
-        </div>
+        )}
       </section>
 
-      {/* CALCULADORA DE PRECIO (M3 + M4) */}
-      {config && porPorcion > 0 && (
-        <section className="rounded-2xl bg-white ring-1 ring-marfil p-5 sm:p-6">
-          <div className="flex items-baseline justify-between gap-2 mb-3">
-            <h2 className="font-display text-xs tracking-[0.3em] uppercase text-cacao-mute">
-              Calculadora de precio
-            </h2>
-            <Link
-              href="/cocina/rentabilidad"
-              className="text-[10px] uppercase tracking-widest text-cacao-soft hover:text-cacao"
-            >
-              Panel completo →
-            </Link>
-          </div>
-          <p className="text-xs text-cacao-soft italic font-serif mb-4">
-            Precio que cobrarías según distintos % de food cost. Tu objetivo
-            actual es <span className="font-medium">{config.foodCostObjetivoPorc}%</span>.
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {sugerencias.map((s) => {
-              const isTarget = s.fc === config.foodCostObjetivoPorc;
-              return (
-                <div
-                  key={s.fc}
-                  className={`rounded-xl ring-1 p-4 ${isTarget ? "bg-marfil-soft ring-cacao" : "bg-white ring-marfil"}`}
-                >
-                  <div className="text-[10px] uppercase tracking-widest text-cacao-mute">
-                    Food cost {s.fc}%
-                  </div>
-                  <div className="text-2xl font-cinzel text-cacao mt-1">
-                    {fmtUsd(s.precio)}
-                  </div>
-                  {isTarget && (
-                    <div className="text-[10px] uppercase tracking-widest text-terracotta mt-1">
-                      ← objetivo
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {rent && rent.precioVentaUsd !== null && (
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm border-t border-marfil pt-4">
-              <div>
-                <div className="text-[10px] uppercase tracking-widest text-cacao-mute">
-                  Food cost real
-                </div>
-                <div className="text-cacao font-medium">
-                  {rent.foodCostPorc != null ? fmtPorc(rent.foodCostPorc) : "—"}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-widest text-cacao-mute">
-                  Margen bruto
-                </div>
-                <div className="text-cacao font-medium">
-                  {rent.margenBrutoPorc != null ? fmtPorc(rent.margenBrutoPorc) : "—"}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-widest text-cacao-mute">
-                  Margen neto
-                </div>
-                <div className="text-cacao font-medium">
-                  {rent.margenNetoPorc != null ? fmtPorc(rent.margenNetoPorc) : "—"}{" "}
-                  <span className="text-[10px] text-cacao-mute">
-                    (− {config.gastosOperativosPorc}% gastos op.)
-                  </span>
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-widest text-cacao-mute">
-                  Semáforo
-                </div>
-                <div
-                  className={`text-sm font-medium ${
-                    rent.semaforo === "verde"
-                      ? "text-[#15803D]"
-                      : rent.semaforo === "amarillo"
-                        ? "text-[#A16207]"
-                        : "text-terracotta"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`inline-block w-2 h-2 rounded-full ${
-                        rent.semaforo === "verde"
-                          ? "bg-emerald-500"
-                          : rent.semaforo === "amarillo"
-                            ? "bg-amber-500"
-                            : "bg-terracotta"
-                      }`}
-                    />
-                    {rent.semaforo === "verde"
-                      ? "Saludable"
-                      : rent.semaforo === "amarillo"
-                        ? "Aceptable"
-                        : "Bajo margen"}
-                  </span>
-                </div>
-              </div>
+      {/* Procedimiento, presentación, notas y variaciones: una sola ficha. */}
+      {textos.length > 0 && (
+        <section className="rounded-2xl bg-white ring-1 ring-marfil p-4 space-y-3">
+          {textos.map(([titulo, texto]) => (
+            <div key={titulo}>
+              <h2 className="font-display text-[10px] tracking-[0.3em] uppercase text-cacao-mute">
+                {titulo}
+              </h2>
+              <p className="mt-1 font-serif text-sm text-cacao whitespace-pre-wrap leading-relaxed">
+                {texto}
+              </p>
             </div>
-          )}
-        </section>
-      )}
-
-      {/* Procedimiento + presentación + notas */}
-      {receta.procedimiento && (
-        <section className="rounded-2xl bg-white ring-1 ring-marfil p-5 sm:p-6">
-          <h2 className="font-display text-xs tracking-[0.3em] uppercase text-cacao-mute mb-3">
-            Procedimiento
-          </h2>
-          <pre className="font-serif text-sm text-cacao whitespace-pre-wrap leading-relaxed">
-            {receta.procedimiento}
-          </pre>
-        </section>
-      )}
-      {receta.presentacion && (
-        <section className="rounded-2xl bg-white ring-1 ring-marfil p-5 sm:p-6">
-          <h2 className="font-display text-xs tracking-[0.3em] uppercase text-cacao-mute mb-3">
-            Presentación
-          </h2>
-          <pre className="font-serif italic text-sm text-cacao-soft whitespace-pre-wrap leading-relaxed">
-            {receta.presentacion}
-          </pre>
-        </section>
-      )}
-      {receta.notasChef && (
-        <section className="rounded-2xl bg-white ring-1 ring-marfil p-5 sm:p-6">
-          <h2 className="font-display text-xs tracking-[0.3em] uppercase text-cacao-mute mb-3">
-            Notas del chef
-          </h2>
-          <pre className="font-serif italic text-sm text-cacao-soft whitespace-pre-wrap leading-relaxed">
-            {receta.notasChef}
-          </pre>
-        </section>
-      )}
-      {receta.variaciones && (
-        <section className="rounded-2xl bg-white ring-1 ring-marfil p-5 sm:p-6">
-          <h2 className="font-display text-xs tracking-[0.3em] uppercase text-cacao-mute mb-3">
-            Variaciones
-          </h2>
-          <pre className="font-serif text-sm text-cacao-soft whitespace-pre-wrap leading-relaxed">
-            {receta.variaciones}
-          </pre>
+          ))}
         </section>
       )}
 
@@ -550,13 +430,7 @@ export function RecetaDetail({
       {error && <ErrorBanner>{error}</ErrorBanner>}
 
       {/* Acciones */}
-      <section className="flex flex-wrap gap-3 justify-between items-center">
-        <Link
-          href="/cocina/recetas"
-          className="text-xs uppercase tracking-widest text-cacao-soft hover:text-cacao"
-        >
-          ← Todas las recetas
-        </Link>
+      <section className="flex flex-wrap gap-3 justify-end items-center">
         <div className="flex gap-3">
           <button
             type="button"

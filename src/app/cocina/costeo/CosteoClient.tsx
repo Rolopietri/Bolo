@@ -32,10 +32,19 @@ import { listInsumos } from "@/lib/data/cocina";
 import { getCocinaConfig, updateCocinaConfig } from "@/lib/data/cocinaConfig";
 import { normalizarBusqueda } from "@/lib/text";
 import { extractError } from "@/lib/data/error";
+import { CosteoReceta } from "./_CosteoReceta";
 
 type OrdenarPor = "nombre" | "costo_desc" | "precio_desc";
 
-export function CosteoClient() {
+export function CosteoClient({
+  recetaFoco,
+  foodCostFoco,
+}: {
+  /** Receta que se abre lista para cambiar su precio (viene de su calculadora). */
+  recetaFoco?: string;
+  /** Food cost elegido en la calculadora; si falta, el objetivo. */
+  foodCostFoco?: number | null;
+} = {}) {
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [insumos, setInsumos] = useState<Insumo[]>([]);
   const [config, setConfig] = useState<CocinaConfig | null>(null);
@@ -150,7 +159,7 @@ export function CosteoClient() {
     [insumos, hoy],
   );
 
-  async function handlePrecioChange(recetaId: string, sinIvaUsd: number | null) {
+  async function handlePrecioChange(recetaId: string, sinIvaUsd: number | null): Promise<boolean> {
     setError(null);
     try {
       await setPrecioSugeridoUsd(recetaId, sinIvaUsd);
@@ -163,8 +172,10 @@ export function CosteoClient() {
         ),
       );
       setInfo("Precio actualizado.");
+      return true;
     } catch (e) {
       setError(extractError(e, "Error guardando precio"));
+      return false;
     }
   }
 
@@ -181,6 +192,17 @@ export function CosteoClient() {
       setSavingConfig(false);
     }
   }
+
+  const foco = useMemo(() => {
+    if (!recetaFoco || !config) return null;
+    const r = recetas.find((x) => x.id === recetaFoco);
+    if (!r) return null;
+    const { porPorcion } = calcularCostoReceta(r, insumos, recetas);
+    if (!(porPorcion > 0)) return null;
+    return { receta: r, porPorcion, fc: foodCostFoco ?? config.foodCostObjetivoPorc };
+    // Solo al abrir: guardar el precio no debe reiniciar lo que se escribió.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recetaFoco, foodCostFoco, config, insumos, recetas.length]);
 
   if (loading) {
     return (
@@ -208,6 +230,17 @@ export function CosteoClient() {
         <div className="rounded-lg bg-[#F1F4ED] ring-1 ring-[#C9D6BC] p-3 text-sm text-[#2F4A1F]">
           {info}
         </div>
+      )}
+
+      {foco && config && (
+        <CosteoReceta
+          key={`${foco.receta.id}-${foco.fc}`}
+          receta={foco.receta}
+          costoPorPorcion={foco.porPorcion}
+          foodCostPorc={foco.fc}
+          config={config}
+          onGuardar={(v) => handlePrecioChange(foco.receta.id, v)}
+        />
       )}
 
       {insumosViejos.length > 0 && (
